@@ -127,11 +127,24 @@ static void console_banner(char *log) {
 
 #include "library.h"
 
-static Boolean start_console_vm(struct loaded_segment *loaded, probe_entry_t *entry, char *output) {
+static void startup_error(const Char *reason) {
+    UInt32 free_bytes = 0, largest = 0;
+    Char detail[80];
+    MemHeapFreeBytes(0, &free_bytes, &largest);
+    StrPrintF(detail, "Dynamic free: %lu bytes\nLargest block: %lu", free_bytes, largest);
+    FrmCustomAlert(1002, reason, detail, "");
+}
+
+static Boolean start_console_vm(struct loaded_segment *loaded, probe_entry_t *entry, char *output,
+    const Char **reason) {
     MemSet(loaded, MAX_SEGMENTS * sizeof(*loaded), 0);
     *entry = NULL;
-    if (!open_image(loaded, entry) ||
-        session_call(*entry, PALMPY_CONSOLE_INIT, NULL, output)) {
+    if (!open_image(loaded, entry, reason)) {
+        free_segments(loaded);
+        return false;
+    }
+    if (session_call(*entry, PALMPY_CONSOLE_INIT, NULL, output)) {
+        *reason = "Python initialization or stack failed";
         free_segments(loaded);
         return false;
     }
@@ -152,10 +165,12 @@ static void palmpy_console(void) {
     FormPtr form = NULL;
     Boolean ready = false, shown = false;
     UInt16 back = 0;
-    if (!log || !output || !source) { FrmAlert(1001); goto cleanup; }
+    const Char *reason = NULL;
+    if (!log || !output || !source) { startup_error("Console buffer allocation failed"); goto cleanup; }
     form = FrmInitForm(CONSOLE_FORM);
-    if (!form || !start_console_vm(loaded, &entry, output)) {
-        FrmAlert(1001); goto cleanup;
+    if (!form) { startup_error("Console form allocation failed"); goto cleanup; }
+    if (!start_console_vm(loaded, &entry, output, &reason)) {
+        startup_error(reason); goto cleanup;
     }
     ready = true; console_banner(log);
     FrmSetActiveForm(form);
@@ -186,7 +201,7 @@ static void palmpy_console(void) {
             if (id == CONSOLE_RESET) {
                 if (ready) session_call(entry, PALMPY_CONSOLE_END, NULL, output);
                 ready = false; free_segments(loaded);
-                if (!start_console_vm(loaded, &entry, output)) { FrmAlert(1001); break; }
+                if (!start_console_vm(loaded, &entry, output, &reason)) { startup_error(reason); break; }
                 ready = true; console_banner(log); back = 0;
                 FldDelete(input, 0, FldGetTextLength(input));
                 redraw_console(form, input, log, back);

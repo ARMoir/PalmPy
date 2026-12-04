@@ -20,10 +20,18 @@ struct payload_segment {
 struct loaded_segment {
     void *allocation;
     uint8_t *image;
+    Boolean storage;
 };
 
 #define MAX_SEGMENTS 6
 #define MAX_SEGMENT_BYTES (60UL * 1024UL)
+#ifdef PALMPY_EDITOR
+#define CODE_FEATURE_CREATOR 'PyEd'
+#else
+#define CODE_FEATURE_CREATOR 'PyPy'
+#endif
+#define CODE_FEATURE_BASE 0x7100
+
 
 _Static_assert(sizeof(struct payload_header) == 12, "payload header layout differs from packager");
 _Static_assert(sizeof(struct payload_segment) == 8, "segment layout differs from packager");
@@ -96,7 +104,19 @@ static uint8_t *align_word(void *allocation) {
     return (uint8_t *)(((uintptr_t)allocation + 3) & ~(uintptr_t)3);
 }
 
-static Boolean copy_segment(DmResID index, uint8_t *image, uint32_t size) {
+static Boolean write_segment(const struct loaded_segment *segment, UInt32 offset,
+    const void *bytes, UInt32 size) {
+    #ifdef PALMPY_RUNTIME
+    if (segment->storage) {
+        UInt32 alignment = (UInt32)(segment->image - (uint8_t *)segment->allocation);
+        return DmWrite(segment->allocation, alignment + offset, bytes, size) == errNone;
+    }
+    #endif
+    MemMove(segment->image + offset, bytes, (Int32)size);
+    return true;
+}
+
+static Boolean copy_segment(DmResID index, struct loaded_segment *segment, uint32_t size) {
     MemHandle resource = DmGet1Resource('PyIm', index);
     if (resource == NULL) {
         return false;
@@ -105,7 +125,7 @@ static Boolean copy_segment(DmResID index, uint8_t *image, uint32_t size) {
     Boolean valid = bytes != NULL && MemHandleSize(resource) == size;
     if (bytes != NULL) {
         if (valid) {
-            MemMove(image, bytes, (Int32)size);
+            valid = write_segment(segment, 0, bytes, size);
         }
         MemHandleUnlock(resource);
     }
@@ -113,23 +133,48 @@ static Boolean copy_segment(DmResID index, uint8_t *image, uint32_t size) {
     return valid;
 }
 
-static Boolean load_segments(uint32_t count, const struct payload_segment *segments, struct loaded_segment *loaded) {
+static Boolean load_segments(uint32_t count, const struct payload_segment *segments,
+    struct loaded_segment *loaded, const Char **reason) {
+    #ifdef PALMPY_RUNTIME
+    UInt32 rom = 0;
+    Boolean feature_memory = FtrGet(sysFtrCreator, sysFtrNumROMVersion, &rom) == errNone
+        && rom >= sysMakeROMVersion(3, 1, 0, sysROMStageRelease, 0);
+    #endif
     for (uint32_t index = 0; index < count; ++index) {
         uint32_t file_size = segments[index].file_size;
         uint32_t memory_size = segments[index].memory_size;
         if (file_size > memory_size || memory_size > MAX_SEGMENT_BYTES) {
+            *reason = "Invalid bank size";
             return false;
         }
         if (memory_size == 0) {
             continue;
         }
-        loaded[index].allocation = MemPtrNew(memory_size + 3);
-        if (loaded[index].allocation == NULL) {
-            return false;
+        #ifdef PALMPY_RUNTIME
+        /* Code banks have no writable data. Relocate temporary copies in
+         * feature memory, not the installed resources. Data/BSS stay in
+         * the dynamic heap for ordinary C stores and conservative GC. */
+        if (feature_memory && (index == 0 || index == 1 || index == 4 || index == 5)
+                && file_size == memory_size) {
+            if (FtrPtrNew(CODE_FEATURE_CREATOR, CODE_FEATURE_BASE + (UInt16)index,
+                    memory_size + 3, &loaded[index].allocation) != errNone) {
+                *reason = "Storage code allocation failed";
+                return false;
+            }
+            loaded[index].storage = true;
+        } else
+        #endif
+        {
+            loaded[index].allocation = MemPtrNew(memory_size + 3);
+            if (loaded[index].allocation == NULL) {
+                *reason = "Dynamic bank allocation failed";
+                return false;
+            }
         }
         loaded[index].image = align_word(loaded[index].allocation);
-        MemSet(loaded[index].image, (Int32)memory_size, 0);
-        if (file_size != 0 && !copy_segment((DmResID)index, loaded[index].image, file_size)) {
+        if (!loaded[index].storage) MemSet(loaded[index].image, (Int32)memory_size, 0);
+        if (file_size != 0 && !copy_segment((DmResID)index, &loaded[index], file_size)) {
+            *reason = "Bank resource copy failed";
             return false;
         }
     }
@@ -154,7 +199,8 @@ static Boolean relocate(const struct payload_header *header, const struct payloa
         if (target >= header->segments || loaded[target].image == NULL || target_offset > segments[target].memory_size) {
             return false;
         }
-        *location = (uintptr_t)loaded[target].image + target_offset;
+        uint32_t value = (uintptr_t)loaded[target].image + target_offset;
+        if (!write_segment(&loaded[segment], offset, &value, sizeof(value))) return false;
         previous = address;
     }
     return true;
@@ -176,7 +222,8 @@ static UInt32 call_status(probe_entry_t entry, probe_callback_t callback, void *
 }
 
 static Boolean prepare_segments(const struct payload_header *header, uint32_t length,
-    struct loaded_segment *loaded, probe_entry_t *entry) {
+    struct loaded_segment *loaded, probe_entry_t *entry, const Char **reason) {
+    *reason = "Invalid payload metadata";
     if (length < sizeof(*header) || length % 4 != 0 || header->segments == 0 || header->segments > MAX_SEGMENTS) {
         return false;
     }
@@ -191,21 +238,30 @@ static Boolean prepare_segments(const struct payload_header *header, uint32_t le
         return false;
     }
 
-    if (load_segments(header->segments, segments, loaded) && relocate(header, segments, loaded)) {
-        *entry = (probe_entry_t)(loaded[entry_segment].image + entry_offset);
-        return true;
-    }
-    return false;
+    if (!load_segments(header->segments, segments, loaded, reason)) return false;
+    *reason = "Payload relocation failed";
+    if (!relocate(header, segments, loaded)) return false;
+    *entry = (probe_entry_t)(loaded[entry_segment].image + entry_offset);
+    *reason = NULL;
+    return true;
 }
 static void free_segments(struct loaded_segment *loaded) {
     for (uint32_t index = 0; index < MAX_SEGMENTS; ++index) {
         if (loaded[index].allocation != NULL) {
-            MemPtrFree(loaded[index].allocation);
+            #ifdef PALMPY_RUNTIME
+            if (loaded[index].storage) {
+                FtrPtrFree(CODE_FEATURE_CREATOR, CODE_FEATURE_BASE + (UInt16)index);
+            } else
+            #endif
+            {
+                MemPtrFree(loaded[index].allocation);
+            }
             loaded[index].allocation = NULL;
         }
     }
 }
-static Boolean open_image(struct loaded_segment *loaded, probe_entry_t *entry) {
+static Boolean open_image(struct loaded_segment *loaded, probe_entry_t *entry, const Char **reason) {
+    *reason = "Missing payload metadata";
     MemHandle resource = DmGet1Resource('PyRl', 0);
     if (resource == NULL) {
         return false;
@@ -213,7 +269,7 @@ static Boolean open_image(struct loaded_segment *loaded, probe_entry_t *entry) {
 
     uint32_t length = MemHandleSize(resource);
     const struct payload_header *header = MemHandleLock(resource);
-    Boolean passed = header != NULL && prepare_segments(header, length, loaded, entry);
+    Boolean passed = header != NULL && prepare_segments(header, length, loaded, entry, reason);
     if (header != NULL) {
         MemHandleUnlock(resource);
     }
@@ -226,7 +282,8 @@ static Boolean run_image(probe_callback_t callback, void *context) {
     struct loaded_segment loaded[MAX_SEGMENTS];
     MemSet(loaded, sizeof(loaded), 0);
     probe_entry_t entry = NULL;
-    Boolean passed = open_image(loaded, &entry) && call_status(entry, callback, context) == 0;
+    const Char *reason;
+    Boolean passed = open_image(loaded, &entry, &reason) && call_status(entry, callback, context) == 0;
     free_segments(loaded);
     return passed;
 }

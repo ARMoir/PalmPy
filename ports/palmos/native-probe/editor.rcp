@@ -18,6 +18,13 @@ BEGIN
     BUTTONS "OK"
 END
 
+ALERT ID 1002 ERROR
+BEGIN
+    TITLE "PalmPy startup"
+    MESSAGE "^1\n^2"
+    BUTTONS "OK"
+END
+
 FORM ID 2200 AT (0 0 160 160) NOFRAME
 BEGIN
     TITLE "PalmPy Console"

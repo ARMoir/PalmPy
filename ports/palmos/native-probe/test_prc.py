@@ -5,7 +5,7 @@ import hashlib
 import struct
 from pathlib import Path
 
-from unicorn import UC_ARCH_M68K, UC_HOOK_INTR, UC_MODE_BIG_ENDIAN, Uc
+from unicorn import UC_ARCH_M68K, UC_HOOK_INTR, UC_HOOK_MEM_WRITE, UC_MODE_BIG_ENDIAN, Uc
 from unicorn.m68k_const import (UC_CPU_M68K_M68000, UC_M68K_REG_A0,
     UC_M68K_REG_A1, UC_M68K_REG_A5, UC_M68K_REG_A7, UC_M68K_REG_D0,
     UC_M68K_REG_D1, UC_M68K_REG_PC)
@@ -47,10 +47,13 @@ def run(prc, code_base, heap_base, command, failed_allocation, expected_text):
     alerts = []
     asserted_heap_write = False
     next_heap = heap_base
+    next_storage = 0x600000
+    features = {}
+    dynamic_peak = 0
     allocation_attempt = 0
 
     def trap(cpu, vector, _):
-        nonlocal asserted_heap_write, next_heap, allocation_attempt
+        nonlocal asserted_heap_write, next_heap, next_storage, allocation_attempt, dynamic_peak
         pc = cpu.reg_read(UC_M68K_REG_PC)
         sp = cpu.reg_read(UC_M68K_REG_A7)
         opcode, selector = struct.unpack('>HH', cpu.mem_read(pc, 4))
@@ -80,9 +83,41 @@ def run(prc, code_base, heap_base, command, failed_allocation, expected_text):
             a0 = 0 if allocation_attempt == failed_allocation else next_heap
             if a0:
                 allocated[a0] = size
+                dynamic_peak = max(dynamic_peak, sum(allocated.values()))
+                # Model a constrained dynamic heap, separately from storage.
+                assert not expected_text or dynamic_peak <= 96 * 1024, dynamic_peak
                 cpu.mem_write(a0, b'\xd3' * size)
                 next_heap += (size + 0xdfff) & ~0xfff
             calls.append(('allocate', size))
+        elif selector == 0xa27b: # FtrGet, ROM version
+            creator, number, out = args('IHI')
+            assert creator == int.from_bytes(b'psys', 'big') and number == 1
+            cpu.mem_write(out, struct.pack('>I', 0x03503000))
+        elif selector == 0xa35a: # FtrPtrNew
+            creator, number, size, out = args('IHII')
+            assert creator == int.from_bytes(b'PyPy', 'big')
+            assert 0x7100 <= number < 0x7106 and 0 < size < 65536
+            assert number not in features
+            allocation_attempt += 1
+            if allocation_attempt == failed_allocation:
+                d0 = 1
+            else:
+                ptr = next_storage
+                next_storage += (size + 0xfff) & ~0xfff
+                features[number] = (ptr, size)
+                cpu.mem_write(ptr, b'\xd3' * size)
+                cpu.mem_write(out, struct.pack('>I', ptr))
+            calls.append(('storage allocate', size))
+        elif selector == 0xa35b: # FtrPtrFree
+            creator, number = args('IH')
+            assert creator == int.from_bytes(b'PyPy', 'big')
+            _, size = features.pop(number)
+            calls.append(('storage free', size))
+        elif selector == 0xa076: # DmWrite, only to allocated feature memory
+            ptr, offset, source, size = args('IIII')
+            assert any(ptr == base and offset + size <= length
+                       for base, length in features.values()), (ptr, offset, size)
+            cpu.mem_write(ptr + offset, bytes(cpu.mem_read(source, size)))
         elif selector == 0xa012: # MemChunkFree
             pointer, = args('I')
             size = allocated.pop(pointer)
@@ -109,7 +144,7 @@ def run(prc, code_base, heap_base, command, failed_allocation, expected_text):
             calls.append(('alert', alert))
         elif selector == 0xa194: # FrmCustomAlert
             alert, text, second, third = args('HIII')
-            assert ('Talt', alert) in prc and not allocated, (alert, allocated)
+            assert ('Talt', alert) in prc and not allocated and not features, (alert, allocated)
             def read_string(address):
                 return bytes(cpu.mem_read(address, 512)).split(b'\0', 1)[0].decode('ascii')
 
@@ -152,12 +187,16 @@ def run(prc, code_base, heap_base, command, failed_allocation, expected_text):
         cpu.reg_write(UC_M68K_REG_A1, 0xdeadbeef)
         cpu.reg_write(UC_M68K_REG_PC, pc + 4)
 
+    def protect_storage(cpu, access, address, size, value, _):
+        assert not any(address < base + length and address + size > base
+                       for base, length in features.values()), 'Direct write to storage code'
+    uc.hook_add(UC_HOOK_MEM_WRITE, protect_storage)
     uc.hook_add(UC_HOOK_INTR, trap)
     uc.emu_start(code_base, RET, timeout=15_000_000, count=20_000_000)
     assert uc.reg_read(UC_M68K_REG_PC) == RET, hex(uc.reg_read(UC_M68K_REG_PC))
     assert uc.reg_read(UC_M68K_REG_D0) == 0, hex(uc.reg_read(UC_M68K_REG_D0))
     assert uc.reg_read(UC_M68K_REG_A7) == STACK_TOP
-    assert not allocated and not +opened and not +locked
+    assert not allocated and not features and not +opened and not +locked
     expected_alert = [] if command else [1001 if failed_allocation else 1000]
     assert calls[0] == ('startup',) and calls[-1] == ('exit',)
     assert alerts == expected_alert, calls
@@ -174,7 +213,7 @@ def run(prc, code_base, heap_base, command, failed_allocation, expected_text):
             assert ('allocate', 32768) in calls
     if command:
         assert calls == [('startup',), ('exit',)]
-    print(f'code={code_base:#x}, heap={heap_base:#x}, cmd={command}, allocation_failure={failed_allocation}: {calls}')
+    print(f'dynamic peak={dynamic_peak} bytes; code={code_base:#x}, heap={heap_base:#x}, cmd={command}, allocation_failure={failed_allocation}: {calls}')
 
 
 if __name__ == '__main__':

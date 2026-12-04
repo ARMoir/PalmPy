@@ -131,6 +131,7 @@ int palmpy_run_smoke(void *stack_top, size_t stack_size, void *heap) {
     mp_printf(&mp_plat_print, "MicroPython %d.%d.%d, m68000 big-endian, %u-byte GC heap\n",
         MICROPY_VERSION_MAJOR, MICROPY_VERSION_MINOR, MICROPY_VERSION_MICRO, PALMPY_SMOKE_HEAP_SIZE);
     bool passed = run_python(smoke_script, NULL)
+        && run_python("import math, cmath\nassert math.isclose(math.sqrt(2), 1.4142135623730951)\nassert 3 / 2 == 1.5\nassert 2 ** 100 > 2 ** 99\nassert abs(3+4j) == 5.0", NULL)
         && run_python("raise ValueError('caught by C')", &mp_type_ValueError)
         && run_python("print('Uncaught Python exception crossed the C boundary')", NULL);
     mp_deinit();

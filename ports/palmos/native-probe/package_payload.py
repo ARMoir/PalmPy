@@ -170,6 +170,7 @@ def verify(path, output, creator):
             raise ValueError(f"missing or changed resource: {key}")
     ui_resources = {(b"Talt", 1000), (b"Talt", 1001)}
     if creator == "PyEd":
+        ui_resources.add((b"Talt", 1002))
         ui_resources |= {(b"tFRM", 2200), (b"tFRM", 2300), (b"tFRM", 2400), (b"tFRM", 2500)}
         for rid, size in ((1000, (22, 22)), (1001, (15, 9))):
             key = (b"tAIB", rid)
