@@ -58,6 +58,9 @@ int palmpy_smoke_main(void *stack_top) {
     palmpy_console_end();
     palmpy_console_init(stack_top, 64 * 1024, gc_heap);
     if (palmpy_console_exec(stack_top, 64 * 1024, palmpy_snake_source, 0) ||
+        palmpy_console_exec(stack_top, 64 * 1024, "assert next_body([(5,5),(4,5),(3,5)],1,0,(9,9),20,10) == ([(6,5),(5,5),(4,5)],False)", 1) ||
+        palmpy_console_exec(stack_top, 64 * 1024, "assert next_body([(3,3),(3,4),(2,4),(2,3)],-1,0,(8,8),20,10)[0] is not None", 1) ||
+        palmpy_console_exec(stack_top, 64 * 1024, "assert next_body([(5,5),(4,5),(3,5)],1,0,(6,5),20,10) == ([(6,5),(5,5),(4,5),(3,5)],True)", 1) ||
         palmpy_console_exec(stack_top, 64 * 1024, "frame(0)", 1) ||
         palmpy_console_exec(stack_top, 64 * 1024, "frame(1)", 1) ||
         palmpy_console_exec(stack_top, 64 * 1024, "print('Examples passed')", 1)) return 1;

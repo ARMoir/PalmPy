@@ -149,13 +149,20 @@ jobs:
         run: |
           set -euo pipefail
           baseline=palmpy-hardware-smoke-20261204
+          # Historical commits can require workflow-write permission to create a tag.
+          # The normal Actions token cannot grant that permission. Never block new builds.
           if ! gh release view "$baseline" >/dev/null 2>&1; then
-            gh run download 47394950582 --name PalmPy-native --dir dist/baseline
-            mapfile -d '' base_assets < <(find dist/baseline -name '*.prc' -print0)
-            test "${#base_assets[@]}" -eq 2
-            gh release create "$baseline" "${base_assets[@]}" --target 64dede6b192eaf9ac96b8b4bc4f196d9fded8c09 \
-              --prerelease --title "PalmPy hardware smoke baseline" \
-              --notes "Original native CI build associated with successful TRGpro testing. Exact installed hardware artifact hash was not recorded."
+            if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$baseline" >/dev/null 2>&1; then
+              echo "Publishing existing hardware baseline tag"
+              gh run download 47394950582 --name PalmPy-native --dir dist/baseline
+              mapfile -d '' base_assets < <(find dist/baseline -name '*.prc' -print0)
+              test "${#base_assets[@]}" -eq 2
+              gh release create "$baseline" "${base_assets[@]}" --verify-tag \
+                --prerelease --title "PalmPy hardware smoke baseline" \
+                --notes "Original native CI build associated with successful TRGpro testing. Exact installed hardware artifact hash was not recorded."
+            else
+              echo "::warning::Historical baseline tag needs to be created by the repository owner; the original CI artifact is unchanged."
+            fi
           fi
           tag="palmpy-build-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
           mkdir -p publish
@@ -168,6 +175,10 @@ jobs:
           gh release create "$tag" publish/*.prc publish/SHA256SUMS.txt --target "$GITHUB_SHA" \
             --prerelease --title "PalmPy build ${GITHUB_RUN_NUMBER}" \
             --notes "Rolling development build. PalmPy.prc is the runtime smoke test. PalmPyEditor.prc is the experimental editor; GUI hardware testing is pending."
+          # Confirm all assets are present and downloadable before pruning.
+          mkdir -p verify-release
+          gh release download "$tag" --dir verify-release
+          (cd verify-release && sha256sum -c SHA256SUMS.txt)
           # Never remove the hardware baseline or manually named releases.
           old_tags=$(gh release list --limit 100 --json tagName --jq '.[].tagName')
           while IFS= read -r old; do

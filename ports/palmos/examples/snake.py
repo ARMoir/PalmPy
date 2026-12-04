@@ -5,10 +5,15 @@ def next_body(body, dx, dy, food, width, height):
     grow = head == food
     if head[0] < 1 or head[0] > width or head[1] < 1 or head[1] > height:
         return None, False
-    # A move into the vacating tail square is legal unless eating.
-    if head in (body if grow else body[:-1]):
-        return None, False
-    return [head] + (body if grow else body[:-1]), grow
+    # The minimum MicroPython configuration has no slicing.
+    # Exclude the vacating tail unless eating, exactly as in PY86.
+    limit = len(body) if grow else len(body) - 1
+    updated = [head]
+    for i in range(limit):
+        if head == body[i]:
+            return None, False
+        updated.append(body[i])
+    return updated, grow
 
 
 width = 18
