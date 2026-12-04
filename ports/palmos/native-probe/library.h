@@ -34,7 +34,7 @@ static Boolean memo_record(DmOpenRef db, UInt16 index, UInt32 *uid,
     UInt16 attr = 0;
     UInt32 id = 0;
     if (DmRecordInfo(db, index, &attr, &id, NULL) != errNone ||
-        (attr & (dmRecAttrSecret | dmRecAttrDelete | dmRecAttrArchived))) return false;
+        (attr & (dmRecAttrSecret | dmRecAttrDelete))) return false;
     MemHandle record = DmQueryRecord(db, index);
     if (!record) return false;
     UInt32 size = MemHandleSize(record);
