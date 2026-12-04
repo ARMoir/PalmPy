@@ -10,6 +10,18 @@ SECTIONS {
         *emitcommon.o(.text .text.*)
         *lexer.o(.text .text.*)
         *parse.o(.text .text.*)
+        *modjson.o(.text .text.*)
+        *modre.o(.text .text.*)
+        *modhashlib.o(.text .text.*)
+        *modrandom.o(.text .text.*)
+        *stream.o(.text .text.*)
+        *objstringio.o(.text .text.*)
+        *modstruct.o(.text .text.*)
+        *objarray.o(.text .text.*)
+        *objslice.o(.text .text.*)
+        *objnamedtuple.o(.text .text.*)
+        *modcollections.o(.text .text.*)
+        *modio.o(.text .text.*)
     }
     payload0_data_end = .;
     payload0_memory_end = .;

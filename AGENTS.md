@@ -32,3 +32,5 @@ Reference projects (review licenses and cite copied code): https://github.com/yu
 - The rolling release job publishes only after all build and regression jobs pass. Preserve the original hardware smoke baseline and never delete manually named releases. CI artifacts use short retention.
 
 - Physical TRGpro validation: console execution, help, persistent imports, list comprehensions, GC (31808 -> 30720 -> 31776 bytes free), Clock and Snake rendering observed; Snake works but is slow. Preserve this baseline. Load browser uses read-only public marked Memo Pad records, bounded input, explicit Run/View Code; no automatic execution or memo write-back. New forms and database access need hardware verification.
+
+- PY86 module parity: portable integer-compatible modules first (JSON, errno, regex, SHA-256, random integer APIs, struct, array, collections, in-memory io, slicing). Test module behavior with the same GC heap and maintain PRC bank limits. Do not advertise float support, full CPython parity, or DOS-backed os/time/datetime/curses/open until implemented and verified on Palm. Keep successful hardware baseline releases intact.

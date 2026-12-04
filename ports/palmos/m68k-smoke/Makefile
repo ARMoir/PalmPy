@@ -10,7 +10,9 @@ CFLAGS += -ffreestanding -fno-pie -fno-stack-protector -fdata-sections -ffunctio
 LDFLAGS += $(CPU_FLAGS) -static -nostdlib -Wl,--gc-sections
 CSUPEROPT = -Os
 
-SRC_C = arithmetic.c linux.c runtime.c shared/libc/string0.c shared/libc/printf.c
+PORT_MODULES = extmod/modjson.c extmod/modre.c extmod/modhashlib.c extmod/modrandom.c
+SRC_C = arithmetic.c linux.c runtime.c shared/libc/string0.c shared/libc/printf.c $(PORT_MODULES)
+SRC_QSTR += $(PORT_MODULES)
 SRC_QSTR += runtime.c
 OBJ = $(PY_CORE_O) $(addprefix $(BUILD)/,$(SRC_C:.c=.o)) $(BUILD)/registers.o $(BUILD)/start.o
 ELF = $(BUILD)/palmpy-m68000.elf
@@ -47,6 +49,12 @@ test: $(ELF)
 	$(Q)grep -F 'NameError:' $(BUILD)/smoke.out
 	$(Q)grep -Fx 'Console reset passed' $(BUILD)/smoke.out
 	$(Q)grep -Fx 'Score: 0' $(BUILD)/smoke.out
-	$(Q)tail -n 1 $(BUILD)/smoke.out | grep -Fx 'Examples passed'
+	$(Q)grep -Fx 'Examples passed' $(BUILD)/smoke.out
+	$(Q)grep -Fx 'PASS errno' $(BUILD)/smoke.out
+	$(Q)grep -Fx 'PASS json' $(BUILD)/smoke.out
+	$(Q)grep -Fx 'PASS re' $(BUILD)/smoke.out
+	$(Q)grep -Fx 'PASS hashlib' $(BUILD)/smoke.out
+	$(Q)grep -Fx 'PASS random' $(BUILD)/smoke.out
+	$(Q)tail -n 1 $(BUILD)/smoke.out | grep -Fx 'PASS portable_modules'
 
 include $(TOP)/py/mkrules.mk

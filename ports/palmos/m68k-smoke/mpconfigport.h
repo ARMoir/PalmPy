@@ -22,6 +22,28 @@
 #define MICROPY_PY_BUILTINS_DIR (1)
 extern const char palmpy_help_text[];
 
+/* Portable subset of the PY86 standard library. Keep the small-int,
+ * integer-only runtime and 32 KiB heap until soft-float/MPZ are validated. */
+#define MICROPY_PY_JSON (1)
+#define MICROPY_PY_IO (1)
+#define MICROPY_PY_ERRNO (1)
+#define MICROPY_USE_INTERNAL_ERRNO (1)
+#define MICROPY_PY_RE (1)
+#define MICROPY_PY_RE_MATCH_GROUPS (1)
+#define MICROPY_PY_RE_MATCH_SPAN_START_END (1)
+#define MICROPY_PY_RE_SUB (1)
+#define MICROPY_PY_HASHLIB (1)
+#define MICROPY_PY_HASHLIB_SHA256 (1)
+#define MICROPY_PY_HASHLIB_MD5 (0)
+#define MICROPY_PY_HASHLIB_SHA1 (0)
+#define MICROPY_PY_RANDOM (1)
+#define MICROPY_PY_RANDOM_EXTRA_FUNCS (1)
+#define MICROPY_PY_BUILTINS_SLICE (1)
+#define MICROPY_PY_STRUCT (1)
+#define MICROPY_PY_COLLECTIONS (1)
+#define MICROPY_PY_ARRAY (1)
+#define MICROPY_PY_BUILTINS_BYTEARRAY (1)
+
 typedef long mp_off_t;
 
 #endif

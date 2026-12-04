@@ -3,6 +3,7 @@
 #include "py/gc.h"
 #include "py/mphal.h"
 #include "smoke.h"
+#include "module_tests.h"
 #include "../native-probe/examples_source.h"
 
 static _Alignas(MICROPY_BYTES_PER_GC_BLOCK) uint8_t gc_heap[PALMPY_SMOKE_HEAP_SIZE];
@@ -75,5 +76,6 @@ int palmpy_smoke_main(void *stack_top) {
         palmpy_console_exec(stack_top, 64 * 1024, "frame(1)", 1) ||
         palmpy_console_exec(stack_top, 64 * 1024, "print('Examples passed')", 1)) return 1;
     palmpy_console_end();
+    if (palmpy_run_source(stack_top, 64 * 1024, gc_heap, module_tests)) return 1;
     return 0;
 }
