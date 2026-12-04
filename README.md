@@ -1,51 +1,198 @@
 # PalmPy
 
-PalmPy targets classic 68K Palm OS with MicroPython v1.29.0. The first target is the TRGpro 8022A with a DragonBall EZ and Palm OS 3.5.
+**Python 3 for classic Palm OS.** PalmPy brings MicroPython 1.29.0 to Motorola 68000-compatible Palm handhelds, with a native interactive console, Python programs stored in Memo Pad, and built-in applications.
+
+Write a quick calculation with Graffiti, keep a collection of reusable Python scripts in your memos, or explore Python right on your handheld. No desktop Python installation, network connection, or additional Palm libraries are required to run PalmPy.
 
 [![PalmPy build](https://github.com/ARMoir/PalmPy/actions/workflows/palmpy-smoke.yml/badge.svg?branch=master)](https://github.com/ARMoir/PalmPy/actions/workflows/palmpy-smoke.yml)
 
 ## Download and install
 
-**[Download PalmPy.prc](https://github.com/ARMoir/PalmPy/releases/latest/download/PalmPy.prc)** — the single installable application. It opens the interactive Python console, with Load for bundled Clock and Snake and Python scripts from Memo Pad.
+**[Download PalmPy.prc](https://github.com/ARMoir/PalmPy/releases/latest/download/PalmPy.prc)** · [Release notes](https://github.com/ARMoir/PalmPy/releases/latest)
 
-PalmPy.prc retains creator ID PyEd, replacing the former PalmPyEditor application. The old runtime smoke application (creator PyPy) may be deleted separately; it is not needed to run PalmPy. Diagnostic builds are retained only as CI artifacts.
+1. Download the single `PalmPy.prc` file.
+2. Install it using your usual Palm Desktop/HotSync or PRC installation method.
+3. Open **PalmPy** from the Palm OS application launcher.
 
-See the [Palm port build and verification notes](ports/palmos/README.md) and [development instructions](AGENTS.md) for toolchain and ABI details.
+The application includes both monochrome and color Python-style launcher icons. No separate runtime, editor, or module package is needed.
 
-## Development
+The primary tested device is the **TRGpro 8022A (DragonBall EZ, Palm OS 3.5)**. Other classic 68K Palm OS devices may work, subject to available dynamic memory and OS support; they are not all tested. Palm OS 3.1 or later is recommended for the storage-backed executable loader. If upgrading from an older experimental version, the new PRC replaces PalmPyEditor (creator ID PyEd). The old runtime diagnostic (creator PyPy) can be removed separately.
 
-Master runs dedicated PalmPy CI. The upstream development tip is retained in master history as a merge parent (cb9c46b274a3eb114c114f55e23d859885c8f68b), without importing its newer source tree; historical tag identities are archived in ports/palmos/upstream-tags.tsv. All public rolling releases contain only PalmPy.prc, with its SHA-256 in the release notes. Failed builds preserve the previous release.
+## Your first Python session
+
+PalmPy opens directly to the Python console. Enter a command at the `>>>` prompt using Graffiti, the Palm on-screen keyboard, or a compatible keyboard, then tap **Exec**.
+
+Try these commands one at a time:
+
+```python
+print("Hello from PalmPy!")
+```
+
+```python
+x = 42
+```
+
+```python
+print(x * 2)
+```
+
+Variables, imports, and functions remain available between commands in the same session.
+
+| Control | What it does |
+| --- | --- |
+| **Exec** | Executes the current command or complete code block. |
+| **Load** | Opens the program browser for Memo Pad scripts and bundled examples. |
+| **Help** | Displays the built-in Python help. |
+| **Reset** | Clears the interpreter session and transcript. |
+| **Done** | Closes PalmPy. |
+| **+ / -** | Scrolls backward and forward through console output; return to the bottom to enter more commands. |
+
+Use `help('modules')` to discover available modules, `help(object)` to inspect an object, or `dir(object)` to list its attributes. Enter `exit()` or `quit()` as a standalone command to close the console.
+
+## Writing and running programs from Memo Pad
+
+**Memo Pad is your Python program library.** You can write and edit scripts using Palm OS's built-in Memo Pad, then run them from PalmPy without installing another application or converting them to PRCs.
+
+### Create a program
+
+1. Open the Palm OS **Memo Pad** application and create a new memo.
+2. On the very first line, enter a Python filename as a comment, such as `# hello.py`. Include the space after the hash.
+3. Write normal Python code on the following lines. Preserve indentation for loops, functions, and other blocks.
+4. Save the memo using Memo Pad's normal controls. Leave it non-private.
+
+For example, copy or type the entire following block into a single memo:
+
+```python
+# hello.py
+name = "Palm"
+for i in range(3):
+    print("Hello,", name)
+```
+
+### Run it
+
+1. Open PalmPy and tap **Load**.
+2. Select `hello.py` in the program list.
+3. Tap **View Code** to inspect the script, or **Run** to execute it.
+4. The script runs in the current console session. Printed output and Python errors appear in the transcript.
+
+To change a program, edit its original memo in Memo Pad and reopen the program browser. PalmPy reads memos without modifying them. View Code is read-only; it is not a separate editor.
+
+The browser displays Clock and Snake plus up to six matching memos per page. Use **Prev** and **Next** when more programs are available. PalmPy accepts up to 8,192 bytes of source per memo, including the filename comment; your version of Memo Pad may impose a smaller limit. Private and deleted memos are excluded. A memo without the filename marker is not listed.
+
+You can also transfer Python source into Memo Pad using a compatible desktop memo synchronization tool. Keep each script in its own memo. A memo's filename is a browser label, not a filesystem path: ordinary `import hello` does not yet load arbitrary memo scripts.
+
+### More programs to try
+
+A pocket calculator:
+
+```python
+# calculator.py
+import math
+
+radius = 5
+print("Area:", math.pi * radius ** 2)
+print("Square root:", math.sqrt(2))
+print("Factorial:", math.factorial(10))
+```
+
+A date and time utility:
+
+```python
+# today.py
+import time
+
+year, month, day, hour, minute, second = time.localtime()[:6]
+print("%04d-%02d-%02d" % (year, month, day))
+print("%02d:%02d:%02d" % (hour, minute, second))
+```
+
+## Built-in applications
+
+Tap **Load** and choose one of the included Python programs. You can inspect their source using **View Code**.
+
+- **Clock** — an animated text-mode clock using the Palm's system time.
+- **Snake** — a playable text-mode game. Use the on-screen direction buttons or supported arrow/rocker keys. Performance on original hardware is still being improved.
+
+Tap **Done** on the application screen to return to the console. These programs use the same interpreter session, so existing console variables remain available.
+
+They can also be launched directly:
+
+```python
+import clock
+clock.run()
+```
+
+```python
+import snake
+snake.run()
+```
+
+The [Clock](ports/palmos/examples/clock.py) and [Snake](ports/palmos/examples/snake.py) sources are included in this repository and are designed to run unchanged in a compatible CPython terminal and PalmPy.
+
+## Python features and modules
+
+PalmPy uses modern MicroPython, not an older Python 1.x or 2.x interpreter. It supports standard Python syntax, functions, classes, exceptions, lists, dictionaries, comprehensions, arbitrary-precision integers, double-precision floating-point numbers, and complex numbers within the limits of available memory.
+
+| Module | What you can use it for |
+| --- | --- |
+| `math` | Trigonometry, logarithms, square roots, constants, factorials and other numerical functions. |
+| `cmath` | Complex-number mathematics (MicroPython subset). |
+| `random` | Random numbers, selections and integer ranges. |
+| `json` | Encode and decode Python data, including floating-point numbers. |
+| `time` | Current local time and whole-second sleep. |
+| `datetime` | Current date/time, basic datetime construction and fields. |
+| `curses` | Text-mode screen drawing, keyboard input and interactive applications (subset). |
+| `re` | Regular-expression matching, searching and substitution. |
+| `hashlib` | SHA-256 hashing. |
+| `struct`, `array` | Binary data and typed arrays. |
+| `collections`, `io` | Named tuples and other supported collections; in-memory streams. |
+| `sys`, `gc`, `errno` | Interpreter information, memory management and error constants (supported subsets). |
+
+The [shared module regression](ports/palmos/examples/modtest.py) demonstrates many of these APIs. CPython is the compatibility reference, with shared application portability across PalmPy and [PY86](https://github.com/ARMoir/PY86) as a development goal. MicroPython is a subset of CPython; not every desktop standard-library function or package is included.
+
+### A quick numerical demonstration
+
+```python
+>>> import math
+>>> print(math.pi)
+3.141592653589793
+>>> print(2 ** 100)
+1267650600228229401496703205376
+>>> print(abs(3 + 4j))
+5.0
+```
+
+The first two lines and the displayed value of pi have been confirmed on the physical TRGpro. The large-integer and complex-number examples are supported by automated CPU and native runtime tests; these particular console examples have not yet been independently confirmed on the handheld.
+
+## Tips and current limitations
+
+- The Python heap is 32 KiB. Keep programs and data small. `import gc; gc.collect(); print(gc.mem_free())` reports available Python heap memory, not total Palm storage.
+- The console accepts up to 512 characters per command, retains a rolling 4 KiB transcript, and captures up to 1,023 bytes of output per execution. Long output is truncated; use shorter printouts.
+- Enter a complete indented block before tapping Exec. Automatic multiline continuation and general blocking `input()` are not implemented.
+- Running ordinary Python code cannot yet be interrupted reliably. Prefer short, terminating programs; interactive screen applications should use the supported curses input APIs.
+- Memo Pad scripts are read-only to PalmPy. Console variables and functions are not saved when the interpreter is reset or closed. Save reusable source in Memo Pad.
+- Persistent file access via `open()`, arbitrary file/module imports, `os` filesystem access and package installation are not implemented.
+- The time and datetime modules provide a limited native-clock subset, not full CPython date/time support. Floating-point formatting uses MicroPython's approximate conversion mode.
+- If PalmPy reports a startup memory error, note the reported initialization stage, free dynamic bytes and largest free block when reporting an issue. Free storage and free dynamic heap are different resources on classic Palm OS.
+
+## Hardware and development status
+
+The TRGpro has successfully launched PalmPy, executed console commands, displayed exceptions and native help, and exercised garbage collection. On December 4, 2026, real-device testing also confirmed the Python-style monochrome launcher icon and successful `import math` / `print(math.pi)` after the storage-backed loader change. The latest tested build is [build 30](https://github.com/ARMoir/PalmPy/releases/tag/palmpy-build-30-1), with all CI gates passing at that revision. Broader device compatibility and all individual module APIs remain under test.
+
+The loader keeps executable code in temporary Palm storage memory where supported, reducing dynamic heap pressure while retaining the 32 KiB Python heap. This is particularly important on early Palm devices.
+
+## Development and contributions
+
+- [Build instructions and architecture](ports/palmos/README.md)
+- [Development guidelines](AGENTS.md)
+- [GitHub Actions](https://github.com/ARMoir/PalmPy/actions)
+- [Report an issue](https://github.com/ARMoir/PalmPy/issues)
+
+Development takes place on `master`. CI compiles the native PRC, runs 68000 CPU and modeled Palm trap tests, and checks shared Python behavior under CPython. Each successful rolling release contains only PalmPy.prc; failed builds preserve the previous release. Diagnostic PRCs remain internal CI artifacts. The original upstream development tip and historical tag identities are preserved in Git history and [the tag inventory](ports/palmos/upstream-tags.tsv).
 
 ## License and references
 
-MicroPython is distributed under its upstream [license](LICENSE). Preserve upstream attribution and third-party licenses. See [original upstream README](README.upstream.md) for project information. Architectural references include [MicroPython X68000](https://github.com/yunkya2/micropython-x68k), [Pippy](https://github.com/retroprom/pippy), and [PRC-Tools Remix](https://github.com/jichu4n/prc-tools-remix).
+PalmPy is based on MicroPython, distributed under the upstream [license](LICENSE). See the [original upstream README](README.upstream.md), bundled [double-precision libm license](lib/libm_dbl/README), and [port build notes](ports/palmos/README.md) for third-party arithmetic sources and attribution.
 
-## Development builds
-
-[GitHub Releases](https://github.com/ARMoir/PalmPy/releases/latest) provides the latest verified application. Diagnostic PRCs remain in seven-day CI artifacts, not public releases. The historic native smoke run is [47394950582](https://github.com/ARMoir/PalmPy/actions/runs/47394950582).
-
-The console startup banner follows PY86 and identifies Python 3 for Palm OS and the MicroPython version. Native MicroPython `help()`, `help(obj)`, `help('modules')`, and `dir(obj)` are enabled; the Help button executes `help()`. Standalone `exit()` and `quit()` close the console. The remaining DOS-style features (blocking `input()`, autocomplete, keyboard interrupt and automatic multiline continuation) need Palm-specific work. These changes require CI and device verification.
-
-## Load programs from Palm Memo Pad
-
-Use **Load** in the PalmPy console to browse Clock, Snake, and Python memos. In Palm Memo Pad, start a public memo with `# hello.py` and put Python source on the following lines. **View Code** shows the source, and **Run** executes it with output in the console. The browser reads marked public memos up to 8192 bytes and supports paging.
-
-Clock and Snake are bundled Python modules. They use `curses.wrapper()` for the display and keyboard, and Clock reads `time.localtime()`. Use **Done** to return to the same console session with its variables, imports, and transcript. You can also launch them from the prompt with `import clock; clock.run()` or `import snake; snake.run()`.
-
-Physical TRGpro 8022A testing on December 4, 2026 confirmed interactive console execution, native help, imports, list comprehensions, GC (31,808 bytes free, 30,720 after allocation, 31,776 after deletion/collection), and Clock and Snake rendering. Snake was reported functional but very slow. These results predate the Load browser.
-
-## PY86 standard-library compatibility
-
-PalmPy includes the upstream integer-compatible `json`, `errno`, `re`, `hashlib` (SHA-256), `random` (integer functions), `struct`, `array`, `collections`, and in-memory `io` modules, plus bytearray and basic slicing. The CPU regression uses an adapted module test. [modtest.py](ports/palmos/examples/modtest.py).
-
-### Shared application compatibility
-CPython is the behavioral reference for portable applications. Clock and Snake share the same Python source on PalmPy and CPython. PalmPy's `curses` subset supports `wrapper()`, arrow keys, character drawing, refresh, and timed keyboard input. PalmPy's `open()` currently raises `NotImplementedError` because there is no filesystem backend.
-
-### Console-first interface
-The editable command field follows the visible `>>>` prompt. Previous commands and output appear in a read-only, 4 KiB rolling transcript. **Reset** starts a fresh interpreter session.
-
-### Native clock APIs
-Palm OS clock services provide `datetime.datetime.now()` and `today()`, current-time `time.localtime()`, and whole-second `time.sleep()`. The datetime subset includes a validated constructor and fields. The CPU test uses a deterministic clock fixture.
-
-### Numeric expansion (awaiting CI validation)
-Master now enables software IEEE-754 double precision, math and cmath, arbitrary-precision MPZ integers, complex numbers, floating-point JSON and random. It uses MicroPython's bundled double-precision libm and pinned LLVM 18.1.8 compiler-rt arithmetic sources built with the 68000 target; no system libm or precompiled later-CPU libgcc is linked. Two extra executable banks hold numeric code. The 32 KiB GC heap is unchanged, but total Palm dynamic memory requirements increase. The shared regression covers numeric behavior under CPython and the emulated CPU. Decimal conversion uses MicroPython's approximate formatting mode; full CPython parity is not claimed. Successful CI and real-device testing are required.
+Related projects: [PY86](https://github.com/ARMoir/PY86), [MicroPython X68000](https://github.com/yunkya2/micropython-x68k), [Pippy](https://github.com/retroprom/pippy), and [PRC-Tools Remix](https://github.com/jichu4n/prc-tools-remix).
