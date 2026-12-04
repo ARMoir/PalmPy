@@ -1,0 +1,20 @@
+# PalmPy development instructions
+
+PalmPy is a native MicroPython port for classic Palm OS, not a fork of Pippy's interpreter or an emulator. Initial baseline: upstream MicroPython v1.29.0 (0fd6c573ea815774668bbb16b8e197c8822368b2). Preserve upstream source and licenses; keep Palm-specific changes under ports/palmos wherever possible. Record upstream syncs explicitly.
+
+## Hardware and ABI
+- Reference: TRGpro 8022A, DragonBall EZ, 68000-compatible instructions, 16 MHz, 8 MB physical RAM, 160x160 monochrome, Palm OS 3.5 target (verify installed ROM on actual device).
+- No ARM, 68020 instructions, FPU, POSIX assumptions or standard VFS on OS 3.5. TRGpro CF is a separate later milestone.
+- Dynamic heap is much smaller than physical RAM. Measure available and largest contiguous block; start GC heap at 32 KiB, degrade safely or report failure. Do not use storage heap as writable GC memory.
+- Classic Palm SDK ABI uses 16-bit int with PRC-Tools; do not assume that ABI matches MicroPython. Require 32-bit mp_int_t/mp_uint_t/pointers; verify widths, alignments, big endian and trap argument layout; isolate SDK ABI wrappers if needed.
+- Verify A5/global data, startup, code-resource size/relocations and intersegment calls before enabling interpreter features. Do not assume generic m68k ELF is a Palm executable.
+- GC must scan valid stack bounds and all live data/address registers, including across Palm traps. Check stack space and GC roots on real hardware.
+
+## Workflow
+1. Native smoke PRC: alert and 32 KiB dynamic allocation/free. This is not Python.
+2. Establish GCC 9.1 (Palm-patched) or an equivalent verified modern C compiler; classic GCC is only a smoke-test tool.
+3. Compile minimal upstream VM, disable native emitters, threading, networking, filesystem and float initially. Verify VM exception/NLR behavior and big-endian object representation.
+4. Run real Python arithmetic, print, exceptions and repeated GC; then add editor/REPL, persistent scripts, JSON and optional CF.
+5. Test in emulator then TRGpro; record ROM, toolchain revision, code/heap sizes and results. Never mark a build or runtime verified without evidence.
+
+Reference projects (review licenses and cite copied code): https://github.com/yunkya2/micropython-x68k (68K architecture), https://github.com/retroprom/pippy (Palm OS integration only), https://github.com/jichu4n/prc-tools-remix, https://github.com/jichu4n/palm-os-sdk, https://palm2000.com/articles/17 (modern GCC route).
