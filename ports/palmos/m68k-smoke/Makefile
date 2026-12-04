@@ -11,9 +11,9 @@ LDFLAGS += $(CPU_FLAGS) -static -nostdlib -Wl,--gc-sections
 CSUPEROPT = -Os
 
 PORT_MODULES = extmod/modjson.c extmod/modre.c extmod/modhashlib.c extmod/modrandom.c
-SRC_C = arithmetic.c linux.c runtime.c shared/libc/string0.c shared/libc/printf.c $(PORT_MODULES)
+SRC_C = arithmetic.c linux.c runtime.c modclock.c shared/libc/string0.c shared/libc/printf.c $(PORT_MODULES)
 SRC_QSTR += $(PORT_MODULES)
-SRC_QSTR += runtime.c
+SRC_QSTR += runtime.c modclock.c
 OBJ = $(PY_CORE_O) $(addprefix $(BUILD)/,$(SRC_C:.c=.o)) $(BUILD)/registers.o $(BUILD)/start.o
 ELF = $(BUILD)/palmpy-m68000.elf
 
@@ -55,6 +55,7 @@ test: $(ELF)
 	$(Q)grep -Fx 'PASS re' $(BUILD)/smoke.out
 	$(Q)grep -Fx 'PASS hashlib' $(BUILD)/smoke.out
 	$(Q)grep -Fx 'PASS random' $(BUILD)/smoke.out
-	$(Q)tail -n 1 $(BUILD)/smoke.out | grep -Fx 'PASS portable_modules'
+	$(Q)grep -Fx 'PASS portable_modules' $(BUILD)/smoke.out
+	$(Q)tail -n 1 $(BUILD)/smoke.out | grep -Fx 'PASS native_clock'
 
 include $(TOP)/py/mkrules.mk

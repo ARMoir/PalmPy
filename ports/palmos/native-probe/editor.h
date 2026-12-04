@@ -63,6 +63,7 @@ static void run_source_output(const char *source, char *output) {
     context.length = 0;
     context.truncated = 0;
     context.mode = 0;
+    context.host_call = host_call;
     output[0] = '\0';
     Boolean passed = run_image(output_callback, &context);
     if (context.truncated) {
