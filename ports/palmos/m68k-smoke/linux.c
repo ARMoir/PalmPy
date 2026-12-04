@@ -26,5 +26,18 @@ void palmpy_smoke_fatal(const char *reason) {
 }
 
 int palmpy_smoke_main(void *stack_top) {
-    return palmpy_run_smoke(stack_top, 64 * 1024, gc_heap);
+    if (palmpy_run_smoke(stack_top, 64 * 1024, gc_heap) != 0) {
+        return 1;
+    }
+    if (palmpy_run_source(stack_top, 64 * 1024, gc_heap,
+        "for n in range(3):\n    print(n * n)\nprint('Editor script passed')\n") != 0) {
+        return 1;
+    }
+    /* An exception must return to the caller, rather than halt the runtime. */
+    if (palmpy_run_source(stack_top, 64 * 1024, gc_heap,
+        "raise ValueError('Editor exception')") == 0) {
+        return 1;
+    }
+    return palmpy_run_source(stack_top, 64 * 1024, gc_heap,
+        "print('Editor recovered')");
 }

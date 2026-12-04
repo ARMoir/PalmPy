@@ -157,7 +157,7 @@ jobs:
               --prerelease --title "PalmPy hardware smoke baseline" \
               --notes "Original native CI build associated with successful TRGpro testing. Exact installed hardware artifact hash was not recorded."
           fi
-          tag="palmpy-build-${GITHUB_RUN_NUMBER}"
+          tag="palmpy-build-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
           mkdir -p publish
           find dist/native dist/classic -name '*.prc' -exec cp {} publish/ \;
           test -f publish/PalmPy.prc
@@ -169,8 +169,9 @@ jobs:
             --prerelease --title "PalmPy build ${GITHUB_RUN_NUMBER}" \
             --notes "Rolling development build. PalmPy.prc is the runtime smoke test. PalmPyEditor.prc is the experimental editor; GUI hardware testing is pending."
           # Never remove the hardware baseline or manually named releases.
+          old_tags=$(gh release list --limit 100 --json tagName --jq '.[].tagName')
           while IFS= read -r old; do
-            if [[ "$old" =~ ^palmpy-build-[0-9]+$ && "$old" != "$tag" ]]; then
+            if [[ "$old" =~ ^palmpy-build-[0-9]+(-[0-9]+)?$ && "$old" != "$tag" ]]; then
               gh release delete "$old" --cleanup-tag --yes
             fi
-          done < <(gh release list --limit 100 --json tagName --jq '.[].tagName')
+          done <<< "$old_tags"

@@ -31,5 +31,5 @@ clean:
 	rm -rf $(BUILD)
 
 .PHONY: editor
-editor:
+editor: native
 	$(MAKE) -C native-probe editor
