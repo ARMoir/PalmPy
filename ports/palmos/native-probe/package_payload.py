@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 
-BANK_COUNT = 3
+BANK_COUNT = 4
 BANK_SPAN = 1 << 16
 MAX_RESOURCE = 60 * 1024
 HEADER = struct.Struct(">III")
@@ -144,7 +144,7 @@ def verify(path, output, creator):
             raise ValueError(f"missing or changed resource: {key}")
     ui_resources = {(b"Talt", 1000), (b"Talt", 1001)}
     if creator == "PyEd":
-        ui_resources |= {(b"tFRM", 2100), (b"tFRM", 2200), (b"tFRM", 2300), (b"tFRM", 2400), (b"tFRM", 2500)}
+        ui_resources |= {(b"tFRM", 2200), (b"tFRM", 2300), (b"tFRM", 2400), (b"tFRM", 2500)}
     if resources.keys() != expected.keys() | ui_resources:
         raise ValueError("unexpected Palm application resource directory")
     print(f"{path}: {len(content)} bytes, {count} resources; PRC structure verified")

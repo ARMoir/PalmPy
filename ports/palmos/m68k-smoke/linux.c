@@ -5,7 +5,6 @@
 #include "smoke.h"
 #include "../native-probe/payload.h"
 #include "module_tests.h"
-#include "../native-probe/examples_source.h"
 
 static _Alignas(MICROPY_BYTES_PER_GC_BLOCK) uint8_t gc_heap[PALMPY_SMOKE_HEAP_SIZE];
 
@@ -28,14 +27,50 @@ void palmpy_smoke_fatal(const char *reason) {
     palmpy_linux_exit(3);
 }
 
-/* Deterministic host model for testing the shared clock API. */
-uint32_t palmpy_host_clock(uint32_t op, uint32_t *args) {
+/* Deterministic host fixture for the clock and curses APIs. */
+static unsigned int screen_opens, screen_closes, screen_frames, screen_keys;
+static bool screen_active;
+static bool saw_clock, saw_snake;
+
+uint32_t palmpy_host_service(uint32_t op, uint32_t *args) {
     if (op == PALMPY_HOST_LOCALTIME) {
         const uint32_t values[] = {2024, 2, 29, 12, 34, 56, 3};
         memcpy(args, values, sizeof(values));
         return 0;
     }
     if (op == PALMPY_HOST_SLEEP) return args[0] == 0 ? 0 : 1;
+    if (op == PALMPY_HOST_SCREEN_OPEN && !screen_active) {
+        screen_active = true;
+        ++screen_opens;
+        screen_keys = 0;
+        return 0;
+    }
+    if (!screen_active) return 1;
+    switch (op) {
+        case PALMPY_HOST_SCREEN_CLOSE:
+            screen_active = false;
+            ++screen_closes;
+            return 0;
+        case PALMPY_HOST_SCREEN_SIZE:
+            args[0] = 14;
+            args[1] = 22;
+            return 0;
+        case PALMPY_HOST_SCREEN_DRAW: {
+            const char *text = (const char *)(uintptr_t)args[2];
+            saw_clock |= args[0] == 0 && args[3] == 22 && memcmp(text, "   ~", 4) == 0;
+            saw_snake |= args[0] == 13 && args[3] >= 8 && memcmp(text, "Score: 0", 8) == 0;
+            return args[0] >= 14 || args[1] > 22 || args[3] > 22 - args[1];
+        }
+        case PALMPY_HOST_SCREEN_REFRESH:
+            ++screen_frames;
+            return 0;
+        case PALMPY_HOST_SCREEN_GETCH:
+            args[0] = screen_keys++ == 0 ? PALMPY_KEY_UP : 'q';
+            return 0;
+        case PALMPY_HOST_SCREEN_CLEAR:
+        case PALMPY_HOST_SCREEN_KEYPAD:
+            return 0;
+    }
     return 1;
 }
 
@@ -70,23 +105,24 @@ int palmpy_smoke_main(void *stack_top) {
         palmpy_console_exec(stack_top, 64 * 1024, "print('Console reset passed')", 1)) return 1;
     palmpy_console_end();
     palmpy_console_init(stack_top, 64 * 1024, gc_heap);
-    if (palmpy_console_exec(stack_top, 64 * 1024, palmpy_clock_source, 0) ||
-        palmpy_console_exec(stack_top, 64 * 1024, "frame(12, 34, 0)", 1)) return 1;
-    palmpy_console_end();
-    mp_hal_stdout_tx_strn_cooked("Snake: init VM\n", sizeof("Snake: init VM\n") - 1);
-    palmpy_console_init(stack_top, 64 * 1024, gc_heap);
-    mp_hal_stdout_tx_strn_cooked("Snake: compile and execute source\n", sizeof("Snake: compile and execute source\n") - 1);
-    if (palmpy_console_exec(stack_top, 64 * 1024, palmpy_snake_source, 0)) return 1;
-    mp_hal_stdout_tx_strn_cooked("Snake: test movement\n", sizeof("Snake: test movement\n") - 1);
-    if (palmpy_console_exec(stack_top, 64 * 1024, "assert next_body([(5,5),(4,5),(3,5)],1,0,(9,9),20,10) == ([(6,5),(5,5),(4,5)],False)", 1)) return 1;
-    mp_hal_stdout_tx_strn_cooked("Snake: test vacating tail\n", sizeof("Snake: test vacating tail\n") - 1);
-    if (palmpy_console_exec(stack_top, 64 * 1024, "assert next_body([(3,3),(3,4),(2,4),(2,3)],-1,0,(8,8),20,10)[0] is not None", 1)) return 1;
-    mp_hal_stdout_tx_strn_cooked("Snake: test growth\n", sizeof("Snake: test growth\n") - 1);
-    if (palmpy_console_exec(stack_top, 64 * 1024, "assert next_body([(5,5),(4,5),(3,5)],1,0,(6,5),20,10) == ([(6,5),(5,5),(4,5),(3,5)],True)", 1)) return 1;
-    mp_hal_stdout_tx_strn_cooked("Snake: draw frame\n", sizeof("Snake: draw frame\n") - 1);
-    if (palmpy_console_exec(stack_top, 64 * 1024, "frame(0)", 1) ||
-        palmpy_console_exec(stack_top, 64 * 1024, "frame(1)", 1) ||
-        palmpy_console_exec(stack_top, 64 * 1024, "print('Examples passed')", 1)) return 1;
+    if (palmpy_console_exec(stack_top, 64 * 1024, "import gc; keep = [17]; clock = 41; snake = 42", 1) ||
+        palmpy_console_exec(stack_top, 64 * 1024, "__import__('clock').run()", 0) ||
+        palmpy_console_exec(stack_top, 64 * 1024, "__import__('snake').run()", 0) ||
+        palmpy_console_exec(stack_top, 64 * 1024, "__import__('snake').run()", 0) ||
+        palmpy_console_exec(stack_top, 64 * 1024,
+            "import curses\n"
+            "def failing(window):\n    raise ValueError('window callback failed')\n"
+            "try:\n    curses.wrapper(failing)\nexcept ValueError:\n    pass\nelse:\n    assert False\n", 0) ||
+        palmpy_console_exec(stack_top, 64 * 1024,
+            "gc.collect()\n"
+            "assert (keep, clock, snake) == ([17], 41, 42)\n"
+            "from snake import next_body\n"
+            "assert next_body([(5,5),(4,5),(3,5)],1,0,(9,9),20,10) == ([(6,5),(5,5),(4,5)],False)\n"
+            "assert next_body([(3,3),(3,4),(2,4),(2,3)],-1,0,(8,8),20,10)[0] is not None\n"
+            "assert next_body([(5,5),(4,5),(3,5)],1,0,(6,5),20,10) == ([(6,5),(5,5),(4,5),(3,5)],True)\n"
+            "print('PASS examples_session')\n", 0) ||
+        screen_active || screen_opens != 4 || screen_closes != 4 || screen_frames < 5 ||
+        !saw_clock || !saw_snake) return 1;
     palmpy_console_end();
     if (palmpy_run_source(stack_top, 64 * 1024, gc_heap, module_tests)) return 1;
     if (palmpy_run_source(stack_top, 64 * 1024, gc_heap,

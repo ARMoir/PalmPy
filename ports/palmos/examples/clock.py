@@ -176,9 +176,49 @@ def setsecond(seconds, minute, clockchar):
      
      return clockchar
 
-def frame(h, m, s):
+def _render(h, m, s):
     chars = list(setface())
     sethour(h, chars)
     setminute(m, chars)
     setsecond(s, m % 10, chars)
-    print(''.join(chars), end='')
+    return ''.join(chars)
+
+
+def frame(h, m, s):
+    print(_render(h, m, s), end='')
+
+
+def main(window):
+    import time
+
+    window.keypad(False)
+    window.timeout(250)
+    previous = None
+    while True:
+        now = time.localtime()
+        rows, columns = window.getmaxyx()
+        view = (now[3], now[4], now[5], rows, columns)
+        if view != previous:
+            window.erase()
+            if rows >= 14 and columns >= 22:
+                lines = _render(now[3], now[4], now[5]).split('\n')
+                for y in range(len(lines)):
+                    if lines[y]:
+                        window.addstr(y, 0, lines[y])
+                window.addstr(13, 0, 'Q quits')
+            elif rows > 1 and columns >= 10:
+                window.addstr(0, 0, 'Need 22x14')
+            window.refresh()
+            previous = view
+        if window.getch() in (ord('q'), ord('Q'), 27):
+            return
+
+
+def run():
+    import curses
+
+    curses.wrapper(main)
+
+
+if __name__ == '__main__':
+    run()

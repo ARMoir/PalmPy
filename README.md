@@ -28,19 +28,21 @@ The console startup banner follows PY86 and identifies Python 3 for Palm OS and 
 
 ## Load programs from Palm Memo Pad
 
-Use **Load** in the PalmPy console to browse Clock, Snake and marked Python memos. In the standard Palm Memo Pad, make a memo with a first line such as `# hello.py`, followed by ordinary Python source. Tap **View Code** to read the entire script, **Run** to execute it directly, with output shown in the console. Built-in examples use the existing cooperative native runner; View Code displays their actual Python source. The memo database is opened read-only, private/deleted/archived records are ignored, and scripts must fit within 8192 bytes. The list supports paging. No CompactFlash support or write-back yet. New browser and Memo Pad integration await CI and hardware validation.
+Use **Load** in the PalmPy console to browse Clock, Snake, and Python memos. In Palm Memo Pad, start a public memo with `# hello.py` and put Python source on the following lines. **View Code** shows the source, and **Run** executes it with output in the console. The browser reads marked public memos up to 8192 bytes and supports paging.
+
+Clock and Snake are bundled Python modules. They use `curses.wrapper()` for the display and keyboard, and Clock reads `time.localtime()`. Use **Done** to return to the same console session with its variables, imports, and transcript. You can also launch them from the prompt with `import clock; clock.run()` or `import snake; snake.run()`.
 
 Physical TRGpro 8022A testing on December 4, 2026 confirmed interactive console execution, native help, imports, list comprehensions, GC (31,808 bytes free, 30,720 after allocation, 31,776 after deletion/collection), and Clock and Snake rendering. Snake was reported functional but very slow. These results predate the Load browser.
 
 ## PY86 standard-library compatibility
 
-The first expansion enables the upstream integer-compatible `json`, `errno`, `re`, `hashlib` (SHA-256), `random` (integer functions), `struct`, `array`, `collections`, and in-memory `io` modules, plus bytearray and basic slicing. The CPU regression uses an adapted [modtest.py](ports/palmos/examples/modtest.py). Availability is subject to successful CI and device testing. Floating-point JSON numbers, random floating-point functions, full math/complex/large integers, file-backed I/O, and the DOS-native `os`, `time`, `datetime`, `curses` and `open()` need further Palm-specific work. No claim of complete PY86 parity yet.
+PalmPy includes the upstream integer-compatible `json`, `errno`, `re`, `hashlib` (SHA-256), `random` (integer functions), `struct`, `array`, `collections`, and in-memory `io` modules, plus bytearray and basic slicing. The CPU regression uses an adapted module test. [modtest.py](ports/palmos/examples/modtest.py).
 
 ### Shared application compatibility
-CPython is the behavioral reference for portable applications. The shared module regression now runs in CPython as well as the 68000 emulator, and publishing requires both tests. PalmPy's `open()` currently raises `NotImplementedError` because no filesystem backend exists. Native time/datetime and curses are the next targets; unchanged PythonClock and Snake across CPython, PY86 and PalmPy are acceptance goals, not yet completed.
+CPython is the behavioral reference for portable applications. Clock and Snake share the same Python source on PalmPy and CPython. PalmPy's `curses` subset supports `wrapper()`, arrow keys, character drawing, refresh, and timed keyboard input. PalmPy's `open()` currently raises `NotImplementedError` because there is no filesystem backend.
 
 ### Console-first interface
-PalmPy.prc opens the interactive console directly (same creator as the former PalmPyEditor.prc). The old standalone editor/output workflow is retired. The editable command field follows the visible >>> prompt; previous commands and output are rendered as a separate read-only transcript with a 4 KiB rolling buffer. Load lists bundled examples and marked Memo Pad programs with Run and View Code. Ordinary memo scripts execute in the current console session and show output inline. The cooperative bundled examples still use their native runner and reset the Python session on return to avoid allocating two runtimes at once. This UI change requires real-device validation.
+The editable command field follows the visible `>>>` prompt. Previous commands and output appear in a read-only, 4 KiB rolling transcript. **Reset** starts a fresh interpreter session.
 
 ### Native clock APIs
-The native-clock work is integrated into the console-first application: `datetime.datetime.now()` / `today()`, basic validated datetime constructor and fields, `time.localtime()` for the current local time, and `time.sleep()` for whole seconds. These use Palm OS clock services; emulator tests use a deterministic fixture. This is a subset, not full CPython datetime/time parity; explicit timestamps, fractional sleep, and time.time() remain unsupported. Native build and device testing pending.
+Palm OS clock services provide `datetime.datetime.now()` and `today()`, current-time `time.localtime()`, and whole-second `time.sleep()`. The datetime subset includes a validated constructor and fields. The CPU test uses a deterministic clock fixture.

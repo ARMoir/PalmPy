@@ -10,9 +10,10 @@ static probe_callback_t write_output;
 static void *output_context;
 static jmp_buf abort_smoke;
 static palmpy_host_call_t native_host;
+static void *native_host_context;
 
-uint32_t palmpy_host_clock(uint32_t op, uint32_t *args) {
-    return native_host ? native_host(op, args) : 1;
+uint32_t palmpy_host_service(uint32_t op, uint32_t *args) {
+    return native_host ? native_host(native_host_context, op, args) : 1;
 }
 
 void mp_hal_stdout_tx_strn_cooked(const char *str, size_t len) {
@@ -39,6 +40,7 @@ uint32_t probe_entry(probe_callback_t callback, void *context, void *stack_top) 
     }
     const struct palmpy_run_context *run = context;
     native_host = run->host_call;
+    native_host_context = run->host_context;
     if (run->mode == PALMPY_CONSOLE_INIT) {
         palmpy_console_init(stack_top, PALMPY_RUNTIME_STACK_BYTES, gc_heap);
         return 0;

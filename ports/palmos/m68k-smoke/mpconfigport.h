@@ -7,13 +7,18 @@
 #define MICROPY_HW_MCU_NAME "m68000"
 #define MICROPY_CONFIG_ROM_LEVEL (MICROPY_CONFIG_ROM_LEVEL_MINIMUM)
 #define MICROPY_ENABLE_COMPILER (1)
+#define MICROPY_ENABLE_EXTERNAL_IMPORT (1)
+#define MICROPY_MODULE_FROZEN_STR (1)
+/* v1.29's mixed frozen-module lookup counts source entries only when both
+ * readers are enabled. All bundled applications are frozen source here. */
+#define MICROPY_MODULE_FROZEN_MPY (1)
 #define MICROPY_ENABLE_GC (1)
 #define MICROPY_ERROR_REPORTING (MICROPY_ERROR_REPORTING_NORMAL)
 #define MICROPY_PY_GC (1)
 #define MICROPY_PY_SYS_ARGV (0)
 #define MICROPY_PY_SYS_EXIT (0)
 #define MICROPY_PY_SYS_MODULES (0)
-#define MICROPY_PY_SYS_PATH (0)
+#define MICROPY_PY_SYS_PATH (1)
 #define MICROPY_STACK_CHECK (1)
 #define MICROPY_PY_BUILTINS_HELP (1)
 #define MICROPY_PY_BUILTINS_HELP_MODULES (1)

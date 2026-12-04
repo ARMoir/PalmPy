@@ -1,6 +1,8 @@
 /* Palm OS 3.x program browser. Never modify Memo Pad records.
- * Built-in examples retain their native cooperative frame runner.
- * Memo scripts use ordinary file-input execution. */
+ * Built-in modules and memo scripts share the console interpreter. */
+#include "examples_source.h"
+static const char palmpy_clock_source[] = PALMPY_CLOCK_SOURCE;
+static const char palmpy_snake_source[] = PALMPY_SNAKE_SOURCE;
 #define LIB_FORM 2400
 #define LIB_LIST 2401
 #define LIB_RUN 2402

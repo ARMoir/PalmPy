@@ -5,6 +5,7 @@
 #include "py/gc.h"
 #include "py/runtime.h"
 #include "py/builtin.h"
+#include "py/mperrno.h"
 #include "smoke.h"
 
 #if !defined(__mc68000__) || !MP_ENDIANNESS_BIG
@@ -41,6 +42,16 @@ void palmpy_scan_gc_roots(void **registers) {
 void nlr_jump_fail(void *value) {
     (void)value;
     palmpy_smoke_fatal("Fatal: exception has no C handler\n");
+}
+
+mp_import_stat_t mp_import_stat(const char *path) {
+    (void)path;
+    return MP_IMPORT_STAT_NO_EXIST;
+}
+
+mp_lexer_t *mp_lexer_new_from_file(qstr filename) {
+    (void)filename;
+    mp_raise_OSError(MP_ENOENT);
 }
 
 static bool run_python_kind(const char *source, const mp_obj_type_t *expected_exception, mp_parse_input_kind_t kind) {

@@ -43,6 +43,7 @@ Reference projects (review licenses and cite copied code): https://github.com/yu
 - Native module sequence: time/localtime and datetime.now, then curses screen and keyboard, then storage/open and external imports. Do not represent unavailable APIs as working; in-memory io is supported separately from persistent files.
 
 - Console-first UI is the default. Keep input aligned with the live >>> prompt, immutable prior transcript, Load/Run/View Code, and inline memo-script output. Avoid concurrent loaded interpreter images on small Palm OS dynamic heaps. The previous editor/output modal was reported blank on TRGpro; do not restore it as default. Test actual cursor placement and redraw on hardware.
+- Clock and Snake are importable Python modules. Keep Load, View Code, and direct imports on the same source. Preserve the live console namespace and transcript when a bundled script returns or raises. Keep Palm screen and keyboard adaptation behind the supported `curses` APIs.
 
 - Release safety: failed or cancelled CI must not prune the prior published release. Upload the candidate as a draft, download and byte-compare the single public PalmPy.prc with CI output, promote to Latest, verify the public download again, and only then prune earlier rolling releases in a separate success-only step. Serialize runs on each ref instead of cancelling running publication. Never delete the latest or manually named releases. A failed candidate draft may remain until a later successful cleanup.
 

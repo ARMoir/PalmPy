@@ -11,13 +11,19 @@ LDFLAGS += $(CPU_FLAGS) -static -nostdlib -Wl,--gc-sections
 CSUPEROPT = -Os
 
 PORT_MODULES = extmod/modjson.c extmod/modre.c extmod/modhashlib.c extmod/modrandom.c
-SRC_C = arithmetic.c linux.c runtime.c modclock.c shared/libc/string0.c shared/libc/printf.c $(PORT_MODULES)
+SRC_C = arithmetic.c linux.c runtime.c modclock.c modcurses.c frozen_examples.c shared/libc/string0.c shared/libc/printf.c $(PORT_MODULES)
 SRC_QSTR += $(PORT_MODULES)
-SRC_QSTR += runtime.c modclock.c
+SRC_QSTR += runtime.c modclock.c modcurses.c
 OBJ = $(PY_CORE_O) $(addprefix $(BUILD)/,$(SRC_C:.c=.o)) $(BUILD)/registers.o $(BUILD)/start.o
 ELF = $(BUILD)/palmpy-m68000.elf
 
 all: $(ELF)
+
+EXAMPLES_DIR = ../examples
+EXAMPLES_HEADER = $(BUILD)/examples_source.h
+include $(EXAMPLES_DIR)/embed.mk
+
+$(BUILD)/frozen_examples.o: $(EXAMPLES_HEADER)
 
 $(ELF): $(OBJ)
 	$(ECHO) "LINK $@"
@@ -28,13 +34,13 @@ $(ELF): $(OBJ)
 test: $(ELF)
 	$(Q)$(CROSS_COMPILE)readelf -h $<
 	$(Q)ulimit -c 0; timeout 30s $(QEMU) -cpu m68000 $< > $(BUILD)/smoke.out \
-	    || { status=$?; cat $(BUILD)/smoke.out; \
-        if [ $status -ge 128 ]; then \
+	    || { status=$$?; cat $(BUILD)/smoke.out; \
+        if [ $$status -ge 128 ]; then \
           timeout 30s $(QEMU) -cpu m68000 -d in_asm,guest_errors -D $(BUILD)/crash.log $< >/dev/null 2>&1 || true; \
           tail -n 100 $(BUILD)/crash.log; \
           grep '^0x' $(BUILD)/crash.log | tail -n 20 | cut -d: -f1 | \
             $(CROSS_COMPILE)addr2line -f -C -e $<; \
-        fi; exit $status; }
+        fi; exit $$status; }
 	$(Q)cat $(BUILD)/smoke.out
 	$(Q)printf '%s\n' 'MicroPython 1.29.0, m68000 big-endian, 32768-byte GC heap' 'Hello from PalmPy!' 'Python arithmetic, exceptions and GC passed' 'Uncaught Python exception crossed the C boundary' '0' '1' '4' 'Editor script passed' > $(BUILD)/expected-prefix.out
 	$(Q)head -n 8 $(BUILD)/smoke.out | diff -u $(BUILD)/expected-prefix.out -
@@ -48,8 +54,7 @@ test: $(ELF)
 	$(Q)grep -Fx 'ValueError: Console error' $(BUILD)/smoke.out
 	$(Q)grep -F 'NameError:' $(BUILD)/smoke.out
 	$(Q)grep -Fx 'Console reset passed' $(BUILD)/smoke.out
-	$(Q)grep -Fx 'Score: 0' $(BUILD)/smoke.out
-	$(Q)grep -Fx 'Examples passed' $(BUILD)/smoke.out
+	$(Q)grep -Fx 'PASS examples_session' $(BUILD)/smoke.out
 	$(Q)grep -Fx 'PASS errno' $(BUILD)/smoke.out
 	$(Q)grep -Fx 'PASS json' $(BUILD)/smoke.out
 	$(Q)grep -Fx 'PASS re' $(BUILD)/smoke.out

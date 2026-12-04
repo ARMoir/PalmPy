@@ -16,57 +16,86 @@ def next_body(body, dx, dy, food, width, height):
     return updated, grow
 
 
-width = 18
-height = 11
-body = [(9, 5), (8, 5), (7, 5)]
-dx, dy = 1, 0
-score = 0
-seed = 1
-dead = False
+WIDTH = 18
+HEIGHT = 11
 
-def place_food():
-    global seed
-    if len(body) == width * height:
-        return None
+
+def _place_food(body, seed):
+    area = WIDTH * HEIGHT
+    if len(body) == area:
+        return None, seed
     seed = (seed * 17 + 23) % 997
-    start = seed % (width * height)
-    for offset in range(width * height):
-        i = (start + offset) % (width * height)
-        pos = (i % width + 1, i // width + 1)
+    start = seed % area
+    for offset in range(area):
+        i = (start + offset) % area
+        pos = (i % WIDTH + 1, i // WIDTH + 1)
         if pos not in body:
-            return pos
+            return pos, seed
 
-food = place_food()
 
-def steer(key):
-    global dx, dy
-    if key == 1 and dy != 1:
-        dx, dy = 0, -1
-    elif key == 2 and dy != -1:
-        dx, dy = 0, 1
-    elif key == 3 and dx != 1:
-        dx, dy = -1, 0
-    elif key == 4 and dx != -1:
-        dx, dy = 1, 0
+def _draw(window, body, food, score, dead):
+    border = '+' + '-' * WIDTH + '+'
+    window.addstr(0, 0, border)
+    for y in range(1, HEIGHT + 1):
+        row = '|'
+        for x in range(1, WIDTH + 1):
+            p = (x, y)
+            row += '@' if p == body[0] else 'o' if p in body else '*' if p == food else ' '
+        window.addstr(y, 0, row + '|')
+    window.addstr(HEIGHT + 1, 0, border)
+    status = 'GAME OVER' if dead else 'YOU WIN' if food is None else 'Score: ' + str(score)
+    window.addstr(HEIGHT + 2, 0, status + '  Q quits')
 
-def frame(key):
-    global body, food, score, dead
-    if not dead and food is not None:
-        steer(key)
-        updated, grow = next_body(body, dx, dy, food, width, height)
+
+def main(window):
+    import curses
+
+    body = [(9, 5), (8, 5), (7, 5)]
+    dx, dy = 1, 0
+    score = 0
+    dead = False
+    food, seed = _place_food(body, 1)
+    moves = {
+        curses.KEY_UP: (0, -1),
+        curses.KEY_DOWN: (0, 1),
+        curses.KEY_LEFT: (-1, 0),
+        curses.KEY_RIGHT: (1, 0),
+    }
+    window.keypad(True)
+    window.timeout(250)
+    while True:
+        rows, columns = window.getmaxyx()
+        fits = rows >= HEIGHT + 3 and columns >= WIDTH + 2
+        window.erase()
+        if fits:
+            _draw(window, body, food, score, dead)
+        elif rows > 1 and columns >= 10:
+            window.addstr(0, 0, 'Need 20x14')
+        window.refresh()
+
+        key = window.getch()
+        if key in (ord('q'), ord('Q'), 27):
+            return
+        if not fits or dead or food is None:
+            continue
+        move = moves.get(key)
+        if move is not None and move != (-dx, -dy):
+            dx, dy = move
+        updated, grow = next_body(body, dx, dy, food, WIDTH, HEIGHT)
         if updated is None:
             dead = True
         else:
             body = updated
             if grow:
                 score += 1
-                food = place_food()
-    print('+' + '-' * width + '+')
-    for y in range(1, height + 1):
-        row = '|'
-        for x in range(1, width + 1):
-            p = (x, y)
-            row += '@' if p == body[0] else 'o' if p in body else '*' if p == food else ' '
-        print(row + '|')
-    print('+' + '-' * width + '+')
-    print('GAME OVER' if dead else 'YOU WIN' if food is None else 'Score: ' + str(score))
+                food, seed = _place_food(body, seed)
+
+
+def run():
+    import curses
+
+    curses.wrapper(main)
+
+
+if __name__ == '__main__':
+    run()

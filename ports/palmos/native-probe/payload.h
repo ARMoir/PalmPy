@@ -8,9 +8,24 @@ typedef uint32_t (*probe_callback_t)(void *, const uint8_t *, uint32_t);
 typedef uint32_t (*probe_entry_t)(probe_callback_t, void *, void *);
 
 /* Cross-ABI native service interface: fixed-width arguments only. */
-typedef uint32_t (*palmpy_host_call_t)(uint32_t, uint32_t *);
+typedef uint32_t (*palmpy_host_call_t)(void *, uint32_t, uint32_t *);
 #define PALMPY_HOST_LOCALTIME 1u
 #define PALMPY_HOST_SLEEP 2u
+#define PALMPY_HOST_SCREEN_OPEN 3u
+#define PALMPY_HOST_SCREEN_CLOSE 4u
+#define PALMPY_HOST_SCREEN_DRAW 5u
+#define PALMPY_HOST_SCREEN_CLEAR 6u
+#define PALMPY_HOST_SCREEN_REFRESH 7u
+#define PALMPY_HOST_SCREEN_GETCH 8u
+#define PALMPY_HOST_SCREEN_KEYPAD 9u
+#define PALMPY_HOST_SCREEN_SIZE 10u
+
+#define PALMPY_KEY_DOWN 258
+#define PALMPY_KEY_UP 259
+#define PALMPY_KEY_LEFT 260
+#define PALMPY_KEY_RIGHT 261
+
+uint32_t palmpy_host_service(uint32_t operation, uint32_t *args);
 
 /* A null source selects the original, hardware-tested smoke script.
  * All fields are 32-bit pointers under both compiler ABIs. */
@@ -22,6 +37,7 @@ struct palmpy_run_context {
     uint32_t truncated;
     uint32_t mode;
     palmpy_host_call_t host_call;
+    void *host_context;
 };
 #define PALMPY_CONSOLE_INIT 1u
 #define PALMPY_CONSOLE_EXEC 2u

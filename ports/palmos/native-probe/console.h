@@ -11,11 +11,19 @@
 #define CONSOLE_CAP 4096
 #define COMMAND_CAP 512
 static UInt32 session_call(probe_entry_t entry, UInt32 mode, const char *source, char *output) {
+    struct palmpy_screen screen;
+    MemSet(&screen, sizeof(screen), 0);
+    screen.parent = FrmGetActiveForm();
     struct palmpy_run_context ctx;
     ctx.source = source; ctx.text = output; ctx.capacity = OUTPUT_MAX;
     ctx.length = 0; ctx.truncated = 0; ctx.mode = mode; ctx.host_call = host_call;
+    ctx.host_context = &screen;
     output[0] = '\0';
     UInt32 status = call_status(entry, output_callback, &ctx);
+    palmpy_screen_close(&screen);
+    if (screen.stopped) {
+        EvtAddEventToQueue(&screen.stop_event);
+    }
     if (ctx.truncated) {
         const char *note = "\n[output truncated]\n";
         UInt16 n = StrLen(note);
@@ -117,7 +125,6 @@ static void console_banner(char *log) {
     log_append(log, "PalmPy (MicroPython 1.29.0)\nPython 3 for Palm OS\nType help() for help.\n");
 }
 
-#include "examples_ui.h"
 #include "library.h"
 
 static Boolean start_console_vm(struct loaded_segment *loaded, probe_entry_t *entry, char *output) {
@@ -189,20 +196,15 @@ static void palmpy_console(void) {
                 struct library_selection selection;
                 if (!palmpy_library(form, &selection)) break;
                 back = 0;
+                const char *program = selection.source;
                 if (selection.builtin) {
-                    /* Built-ins still use their cooperative host loop. Release
-                     * the old VM first rather than allocate a second interpreter. */
-                    session_call(entry, PALMPY_CONSOLE_END, NULL, output);
-                    ready = false; free_segments(loaded);
-                    Boolean resume = palmpy_example(form, selection.builtin == 1);
-                    if (!resume) break;
-                    if (!start_console_vm(loaded, &entry, output)) { FrmAlert(1001); break; }
-                    ready = true;
-                    log_append(log, "[Example closed; Python session reset]\n");
-                } else if (selection.source) {
+                    program = selection.builtin == 1 ?
+                        "__import__('clock').run()" : "__import__('snake').run()";
+                }
+                if (program) {
                     log_append(log, ">>> Run: "); log_append(log, selection.name); log_append(log, "\n");
-                    UInt32 result = session_call(entry, PALMPY_CONSOLE_FILE, selection.source, output);
-                    MemPtrFree(selection.source);
+                    UInt32 result = session_call(entry, PALMPY_CONSOLE_FILE, program, output);
+                    if (selection.source) MemPtrFree(selection.source);
                     append_result(log, output);
                     if (result == 1) { ready = false; FrmAlert(1001); break; }
                 }

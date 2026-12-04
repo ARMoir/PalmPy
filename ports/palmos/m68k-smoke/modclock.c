@@ -8,8 +8,6 @@
 #include "py/runtime.h"
 #include "py/mperrno.h"
 
-uint32_t palmpy_host_clock(uint32_t op, uint32_t *args);
-
 /* Native fixed-size fields avoid a Python class/dict allocation per refresh. */
 typedef struct _palmpy_datetime_t {
     mp_obj_base_t base;
@@ -74,7 +72,7 @@ static mp_obj_t palmpy_datetime_make_new(const mp_obj_type_t *type,
 
 static mp_obj_t palmpy_datetime_now(mp_obj_t cls) {
     uint32_t values[7];
-    if (palmpy_host_clock(PALMPY_HOST_LOCALTIME, values)) {
+    if (palmpy_host_service(PALMPY_HOST_LOCALTIME, values)) {
         mp_raise_OSError(MP_EIO);
     }
     return palmpy_datetime_create(MP_OBJ_TO_PTR(cls), values[0], values[1],
@@ -143,7 +141,7 @@ MP_REGISTER_MODULE(MP_QSTR_datetime, palmpy_datetime_module);
  * fractional sleep are deferred until large integers / floats are supported. */
 static mp_obj_t palmpy_localtime(void) {
     uint32_t values[7];
-    if (palmpy_host_clock(PALMPY_HOST_LOCALTIME, values)) {
+    if (palmpy_host_service(PALMPY_HOST_LOCALTIME, values)) {
         mp_raise_OSError(MP_EIO);
     }
     mp_obj_t items[9];
@@ -161,7 +159,7 @@ static mp_obj_t palmpy_sleep(mp_obj_t duration) {
     mp_int_t seconds = mp_obj_get_int(duration);
     if (seconds < 0) mp_raise_ValueError(MP_ERROR_TEXT("sleep length must be non-negative"));
     uint32_t value = seconds;
-    if (palmpy_host_clock(PALMPY_HOST_SLEEP, &value)) mp_raise_OSError(MP_EIO);
+    if (palmpy_host_service(PALMPY_HOST_SLEEP, &value)) mp_raise_OSError(MP_EIO);
     return mp_const_none;
 }
 static MP_DEFINE_CONST_FUN_OBJ_1(palmpy_sleep_obj, palmpy_sleep);

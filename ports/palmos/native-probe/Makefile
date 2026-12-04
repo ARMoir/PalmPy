@@ -4,6 +4,7 @@ TOOLCHAIN ?= $(PALMDEV)/buildtools/toolchain/bin/m68k-none-elf-
 SDK ?= $(PALMDEV)/buildtools/palm-os-sdk-master/sdk-5r3/include
 PILRC ?= pilrc
 PYTHON ?= python3
+MKDIR = mkdir
 
 BUILD := ../build/native-probe
 CC := $(TOOLCHAIN)gcc
@@ -67,8 +68,12 @@ editor: $(BUILD)/editor/PalmPy.prc
 $(BUILD)/editor:
 	mkdir -p "$@"
 
-$(BUILD)/editor/boot.elf: boot.c editor.h console.h library.h examples_ui.h examples_source.h call_payload.S boot.ld payload.h Makefile | $(BUILD)/editor
-	$(CC) $(CFLAGS) $(SDK_FLAGS) -DPALMPY_RUNTIME -DPALMPY_EDITOR -mshort -fshort-enums -mpcrel -fpic \
+EXAMPLES_DIR = ../examples
+EXAMPLES_HEADER = $(BUILD)/editor/examples_source.h
+include $(EXAMPLES_DIR)/embed.mk
+
+$(BUILD)/editor/boot.elf: boot.c editor.h console.h library.h examples_ui.h $(EXAMPLES_HEADER) call_payload.S boot.ld payload.h Makefile | $(BUILD)/editor
+	$(CC) $(CFLAGS) $(SDK_FLAGS) -I$(BUILD)/editor -DPALMPY_RUNTIME -DPALMPY_EDITOR -mshort -fshort-enums -mpcrel -fpic \
 		-nostdlib -Wl,-T,boot.ld -o "$@" boot.c call_payload.S
 
 $(BUILD)/editor/code.bin: $(BUILD)/editor/boot.elf

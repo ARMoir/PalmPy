@@ -1,96 +1,241 @@
-/* Cooperative Python examples: native Palm event loop controls updates and exit. */
-#include "examples_source.h"
-#define EXAMPLE_FORM 2300
-#define EXAMPLE_UP 2301
-#define EXAMPLE_RIGHT 2304
-#define EXAMPLE_DONE 2305
-static void draw_example(const char *text) {
-    RectangleType region;
-    RctSetRectangle(&region, 0, 15, 160, 127);
-    WinEraseRectangle(&region, 0);
-    Coord x = 3, y = 16;
-    for (; *text && y < 142; ++text) {
-        if (*text == '\n') { x = 3; y += 9; continue; }
-        if (x < 154 && *text != ' ') WinDrawChars(text, 1, x, y);
-        x += 7;
+/* A cell-based Palm console for Python's curses screen operations. */
+#define SCREEN_FORM 2300
+#define SCREEN_UP 2301
+#define SCREEN_RIGHT 2304
+#define SCREEN_DONE 2305
+#define SCREEN_TOP 15
+#define SCREEN_WIDTH 160
+#define SCREEN_HEIGHT 129
+#define SCREEN_ROWS 14
+#define SCREEN_COLS 22
+
+struct palmpy_screen {
+    FormPtr parent;
+    FormPtr form;
+    WinHandle window;
+    Boolean keypad;
+    Boolean stopped;
+    EventType stop_event;
+};
+
+static void palmpy_screen_close(struct palmpy_screen *screen) {
+    if (screen->window) {
+        WinDeleteWindow(screen->window, false);
+        screen->window = NULL;
     }
-}
-static void digit_pair(char *out, UInt16 value) {
-    out[0] = value < 10 ? ' ' : '0' + value / 10;
-    out[1] = '0' + value % 10;
-}
-static Boolean palmpy_example(FormPtr parent, Boolean clock) {
-    char *output = MemPtrNew(OUTPUT_MAX);
-    struct loaded_segment loaded[MAX_SEGMENTS]; MemSet(loaded, sizeof(loaded), 0);
-    probe_entry_t entry = NULL; FormPtr form = NULL;
-    Boolean stop = false, ready = false, shown = false;
-    if (!output) { FrmAlert(1001); goto cleanup; }
-    form = FrmInitForm(EXAMPLE_FORM);
-    if (!form || !open_image(loaded, &entry) ||
-        session_call(entry, PALMPY_CONSOLE_INIT, NULL, output)) {
-        FrmAlert(1001); goto cleanup;
-    }
-    ready = true;
-    UInt32 status = session_call(entry, PALMPY_CONSOLE_FILE,
-        clock ? palmpy_clock_source : palmpy_snake_source, output);
-    if (status) { if (status == 1) ready = false; FrmAlert(1001); goto cleanup; }
-    FrmSetActiveForm(form);
-    if (clock) {
-        for (UInt16 id = EXAMPLE_UP; id <= EXAMPLE_RIGHT; ++id)
-            FrmHideObject(form, FrmGetObjectIndex(form, id));
-    }
-    FrmDrawForm(form); shown = true;
-    UInt32 interval = SysTicksPerSecond();
-    if (!clock) interval /= 4;
-    if (!interval) interval = 1;
-    UInt32 next = TimGetTicks();
-    UInt16 key = 0;
-    EventType event;
-    for (;;) {
-        UInt32 now = TimGetTicks();
-        if ((Int32)(now - next) >= 0) {
-            char command[20];
-            if (clock) {
-                DateTimeType dt;
-                TimSecondsToDateTime(TimGetSeconds(), &dt);
-                StrCopy(command, "frame(00,00,00)");
-                digit_pair(command + 6, dt.hour);
-                digit_pair(command + 9, dt.minute);
-                digit_pair(command + 12, dt.second);
-            } else {
-                StrCopy(command, "frame(0)");
-                command[6] = '0' + key;
-                key = 0;
-            }
-            status = session_call(entry, PALMPY_CONSOLE_EXEC, command, output);
-            if (status) {
-                if (status == 1) ready = false;
-                show_output(output[0] ? output : "Example execution failed");
-                break;
-            }
-            draw_example(output);
-            next = TimGetTicks() + interval;
+    if (screen->form) {
+        FrmEraseForm(screen->form);
+        FrmDeleteForm(screen->form);
+        screen->form = NULL;
+        FrmSetActiveForm(screen->parent);
+        if (!screen->stopped && screen->parent) {
+            FrmDrawForm(screen->parent);
         }
-        Int32 wait = (Int32)(next - TimGetTicks());
-        EvtGetEvent(&event, wait > 0 ? wait : 0);
-        if (event.eType == appStopEvent) { stop = true; break; }
-        if (SysHandleEvent(&event)) continue;
-        if (event.eType == ctlSelectEvent) {
-            UInt16 id = event.data.ctlSelect.controlID;
-            if (id == EXAMPLE_DONE) break;
-            if (!clock && id >= EXAMPLE_UP && id <= EXAMPLE_RIGHT) {
-                key = id - EXAMPLE_UP + 1;
+    }
+}
+
+static void screen_hide_arrows(FormPtr form) {
+    for (UInt16 id = SCREEN_UP; id <= SCREEN_RIGHT; ++id) {
+        FrmHideObject(form, FrmGetObjectIndex(form, id));
+    }
+}
+
+static Boolean screen_open(struct palmpy_screen *screen) {
+    if (screen->form) {
+        return false;
+    }
+    FormPtr form = FrmInitForm(SCREEN_FORM);
+    if (!form) {
+        return false;
+    }
+    UInt16 error;
+    WinHandle window = WinCreateOffscreenWindow(SCREEN_WIDTH, SCREEN_HEIGHT, screenFormat, &error);
+    if (!window) {
+        FrmDeleteForm(form);
+        return false;
+    }
+    screen->form = form;
+    screen->window = window;
+    screen->keypad = false;
+    FrmSetActiveForm(form);
+    screen_hide_arrows(form);
+    FrmDrawForm(form);
+    WinHandle previous = WinSetDrawWindow(window);
+    WinEraseWindow();
+    WinSetDrawWindow(previous);
+    return true;
+}
+
+static void screen_refresh(const struct palmpy_screen *screen) {
+    RectangleType region;
+    RctSetRectangle(&region, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
+    WinCopyRectangle(screen->window, FrmGetWindowHandle(screen->form), &region, 0, SCREEN_TOP, winPaint);
+}
+
+static uint32_t screen_draw(const struct palmpy_screen *screen, const uint32_t *args) {
+    if (args[0] >= SCREEN_ROWS || args[1] >= SCREEN_COLS) {
+        return 1;
+    }
+    Coord y = 1 + (Coord)args[0] * 9;
+    Coord col = (Coord)args[1];
+    UInt16 room = SCREEN_COLS - col;
+    UInt16 count = args[3] < room ? (UInt16)args[3] : room;
+    const Char *text = (const Char *)(uintptr_t)args[2];
+    WinHandle previous_window = WinSetDrawWindow(screen->window);
+    FontID previous_font = FntSetFont(stdFont);
+    for (UInt16 i = 0; i < count; ++i) {
+        Coord x = 3 + (col + i) * 7;
+        WinDrawChars(text + i, 1, x, y);
+    }
+    FntSetFont(previous_font);
+    WinSetDrawWindow(previous_window);
+    return 0;
+}
+
+/* Round the sub-second delay up to a Palm timer tick. Event waits longer
+ * than a second use several slices so the calculation stays bounded. */
+static UInt16 screen_ticks(UInt16 millis, UInt16 rate) {
+    if (millis == 1000) {
+        return rate;
+    }
+    UInt16 ticks = 0;
+    UInt32 remainder = 0;
+    while (millis-- != 0) {
+        remainder += rate;
+        while (remainder >= 1000) {
+            remainder -= 1000;
+            ++ticks;
+        }
+    }
+    return ticks + (remainder != 0);
+}
+
+static Int32 screen_key(const struct palmpy_screen *screen, WChar ch) {
+    if (screen->keypad) {
+        switch (ch) {
+            case vchrPageUp:
+            case vchrRockerUp:
+                return PALMPY_KEY_UP;
+            case vchrPageDown:
+            case vchrRockerDown:
+                return PALMPY_KEY_DOWN;
+            case chrLeftArrow:
+            case vchrRockerLeft:
+                return PALMPY_KEY_LEFT;
+            case chrRightArrow:
+            case vchrRockerRight:
+                return PALMPY_KEY_RIGHT;
+        }
+    }
+    return ch;
+}
+
+static Int32 screen_getch(struct palmpy_screen *screen, Int32 remaining) {
+    if (screen->stopped) {
+        return 'q';
+    }
+    UInt16 rate = SysTicksPerSecond();
+    UInt16 slice = remaining > 1000 ? 1000 : (remaining > 0 ? (UInt16)remaining : 0);
+    UInt32 deadline = TimGetTicks() + screen_ticks(slice, rate);
+    for (;;) {
+        EventType event;
+        Int32 wait = (Int32)(deadline - TimGetTicks());
+        EvtGetEvent(&event, remaining < 0 ? evtWaitForever : (wait > 0 ? wait : 0));
+        if (event.eType == nilEvent) {
+            if (remaining < 0) {
                 continue;
             }
+            if (remaining <= slice) {
+                return -1;
+            }
+            remaining -= slice;
+            slice = remaining > 1000 ? 1000 : (UInt16)remaining;
+            deadline += screen_ticks(slice, rate);
+            continue;
         }
-        FrmHandleEvent(form, &event);
+        if (event.eType == appStopEvent) {
+            MemMove(&screen->stop_event, &event, sizeof(event));
+            screen->stopped = true;
+            return 'q';
+        }
+        if (event.eType == keyDownEvent) {
+            WChar ch = event.data.keyDown.chr;
+            if (!(event.data.keyDown.modifiers & commandKeyMask) ||
+                    ch == vchrPageUp || ch == vchrPageDown ||
+                    (ch >= vchrRockerUp && ch <= vchrRockerRight)) {
+                return screen_key(screen, ch);
+            }
+        }
+        if (SysHandleEvent(&event)) {
+            continue;
+        }
+        if (event.eType == ctlSelectEvent) {
+            UInt16 id = event.data.ctlSelect.controlID;
+            if (id == SCREEN_DONE) {
+                return 'q';
+            }
+            if (screen->keypad && id >= SCREEN_UP && id <= SCREEN_RIGHT) {
+                switch (id) {
+                    case SCREEN_UP: return PALMPY_KEY_UP;
+                    case SCREEN_UP + 1: return PALMPY_KEY_DOWN;
+                    case SCREEN_UP + 2: return PALMPY_KEY_LEFT;
+                    case SCREEN_RIGHT: return PALMPY_KEY_RIGHT;
+                }
+            }
+        }
+        if (event.eType == frmUpdateEvent) {
+            FrmDrawForm(screen->form);
+            screen_refresh(screen);
+        } else {
+            FrmHandleEvent(screen->form, &event);
+        }
     }
-cleanup:
-    if (ready) session_call(entry, PALMPY_CONSOLE_END, NULL, output);
-    free_segments(loaded);
-    if (form) { if (shown) FrmEraseForm(form); FrmDeleteForm(form); }
-    if (output) MemPtrFree(output);
-    FrmSetActiveForm(parent);
-    if (!stop) FrmDrawForm(parent);
-    return !stop;
+}
+
+static uint32_t palmpy_screen_call(void *context, uint32_t op, uint32_t *args) {
+    struct palmpy_screen *screen = context;
+    if (!screen) {
+        return 1;
+    }
+    if (op == PALMPY_HOST_SCREEN_OPEN) {
+        return screen_open(screen) ? 0 : 1;
+    }
+    if (op == PALMPY_HOST_SCREEN_CLOSE) {
+        palmpy_screen_close(screen);
+        return 0;
+    }
+    if (!screen->form) {
+        return 1;
+    }
+    switch (op) {
+        case PALMPY_HOST_SCREEN_DRAW:
+            return screen_draw(screen, args);
+        case PALMPY_HOST_SCREEN_CLEAR: {
+            WinHandle previous = WinSetDrawWindow(screen->window);
+            WinEraseWindow();
+            WinSetDrawWindow(previous);
+            return 0;
+        }
+        case PALMPY_HOST_SCREEN_REFRESH:
+            screen_refresh(screen);
+            return 0;
+        case PALMPY_HOST_SCREEN_GETCH:
+            args[0] = (uint32_t)screen_getch(screen, (Int32)args[0]);
+            return 0;
+        case PALMPY_HOST_SCREEN_KEYPAD:
+            screen->keypad = args[0] != 0;
+            if (screen->keypad) {
+                for (UInt16 id = SCREEN_UP; id <= SCREEN_RIGHT; ++id) {
+                    FrmShowObject(screen->form, FrmGetObjectIndex(screen->form, id));
+                }
+            } else {
+                screen_hide_arrows(screen->form);
+            }
+            return 0;
+        case PALMPY_HOST_SCREEN_SIZE:
+            args[0] = SCREEN_ROWS;
+            args[1] = SCREEN_COLS;
+            return 0;
+    }
+    return 1;
 }

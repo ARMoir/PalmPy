@@ -194,7 +194,11 @@ if __name__ == '__main__':
     print(f'{len(data)} bytes, resource lengths: {[(k, len(v)) for k, v in prc.items()]}')
     for code, heap in ((0x10000, 0x110000), (0x20002, 0x410002)):
         run(prc, code, heap, 0, 0, expected_text)
-    banks = sum(kind == 'PyIm' for kind, _ in prc)
+    metadata = prc.get(('PyRl', 0))
+    banks = 0
+    if metadata:
+        bank_count, = struct.unpack_from('>I', metadata)
+        banks = sum(struct.unpack_from('>II', metadata, 12 + 8 * i)[1] != 0 for i in range(bank_count))
     allocations = (banks or 1) + int(expected_text is not None)
     for attempt in range(1, allocations + 1):
         run(prc, 0x10000, 0x110000, 0, attempt, expected_text)

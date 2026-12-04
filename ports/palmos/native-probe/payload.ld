@@ -23,6 +23,10 @@ SECTIONS {
         *modcollections.o(.text .text.*)
         *modio.o(.text .text.*)
         *modclock.o(.text .text.*)
+        *modcurses.o(.text .text.*)
+        *builtinimport.o(.text .text.*)
+        *frozenmod.o(.text .text.*)
+        *modbuiltins.o(.text .text.*)
     }
     payload0_data_end = .;
     payload0_memory_end = .;
@@ -36,8 +40,12 @@ SECTIONS {
         *(.data .data.*)
     }
     payload2_data_end = .;
-    .payload2_bss (NOLOAD) : { *(.bss .bss.* COMMON) }
     payload2_memory_end = .;
+
+    . = 0x30000;
+    payload3_data_end = .;
+    .payload3_bss (NOLOAD) : { *(.bss .bss.* COMMON) }
+    payload3_memory_end = .;
 
     /DISCARD/ : { *(.note* .comment .eh_frame*) }
 }
