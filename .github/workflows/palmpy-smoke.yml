@@ -1,7 +1,15 @@
 name: PalmPy native smoke
 on:
   push:
-    branches: ['palmpy/**']
+    branches: ['master', 'palmpy/**']
+    tags: ['palmpy-smoke-v*']
+    paths:
+      - 'ports/palmos/**'
+      - '.github/workflows/palmpy-smoke.yml'
+      - 'README.md'
+      - 'AGENTS.md'
+  pull_request:
+    branches: [master]
     paths:
       - 'ports/palmos/**'
       - '.github/workflows/palmpy-smoke.yml'
@@ -10,6 +18,8 @@ permissions:
   contents: read
 jobs:
   smoke:
+    permissions:
+      contents: read
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -31,3 +41,21 @@ jobs:
           name: PalmPy-native-smoke
           path: ports/palmos/build/PalmPySmoke.prc
           if-no-files-found: error
+  release:
+    if: startsWith(github.ref, 'refs/tags/palmpy-smoke-v')
+    needs: smoke
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: PalmPy-native-smoke
+      - name: Publish tagged smoke prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" PalmPySmoke.prc \
+            --verify-tag --prerelease --title "PalmPy native smoke $GITHUB_REF_NAME" \
+            --notes "Native C smoke application only; no Python runtime. Hardware validation not yet recorded."
