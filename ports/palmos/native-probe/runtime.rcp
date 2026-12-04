@@ -1,0 +1,16 @@
+DATA "code" ID 1 "code.bin"
+#include "payload.rcp"
+
+ALERT ID 1000 INFORMATION
+BEGIN
+    TITLE "PalmPy"
+    MESSAGE "^1"
+    BUTTONS "OK"
+END
+
+ALERT ID 1001 ERROR
+BEGIN
+    TITLE "PalmPy startup failed"
+    MESSAGE "Could not load or run the 68K interpreter. ^1"
+    BUTTONS "OK"
+END

@@ -1,0 +1,96 @@
+#include <string.h>
+
+#include "py/compile.h"
+#include "py/cstack.h"
+#include "py/gc.h"
+#include "py/runtime.h"
+#include "smoke.h"
+
+#if !defined(__mc68000__) || !MP_ENDIANNESS_BIG
+#error The CPU smoke test requires a big-endian 68000 target
+#endif
+
+_Static_assert(sizeof(int) == 4 && sizeof(void *) == 4, "32-bit C ABI required");
+_Static_assert(sizeof(mp_int_t) == 4 && sizeof(mp_uint_t) == 4, "32-bit MicroPython words required");
+_Static_assert(_Alignof(mp_obj_t) == 4, "MicroPython object words must be aligned for conservative GC");
+_Static_assert(MICROPY_VERSION_MAJOR == 1 && MICROPY_VERSION_MINOR == 29 && MICROPY_VERSION_MICRO == 0
+    && MICROPY_VERSION_PRERELEASE == 0, "MicroPython v1.29.0 required");
+
+void palmpy_scan_gc_roots(void **registers) {
+    // The register snapshot and active stack are contiguous and word-aligned.
+    uintptr_t top = (uintptr_t)MP_STATE_THREAD(stack_top);
+    gc_collect_start();
+    gc_collect_root(registers, (top - (uintptr_t)registers) / sizeof(*registers));
+    gc_collect_end();
+}
+
+void nlr_jump_fail(void *value) {
+    (void)value;
+    palmpy_smoke_fatal("Fatal: exception has no C handler\n");
+}
+
+static bool run_python(const char *source, const mp_obj_type_t *expected_exception) {
+    nlr_buf_t nlr;
+    if (nlr_push(&nlr) == 0) {
+        mp_lexer_t *lex = mp_lexer_new_from_str_len(MP_QSTR__lt_stdin_gt_, source, strlen(source), 0);
+        qstr source_name = lex->source_name;
+        mp_parse_tree_t tree = mp_parse(lex, MP_PARSE_FILE_INPUT);
+        mp_obj_t module = mp_compile(&tree, source_name, true);
+        mp_call_function_0(module);
+        nlr_pop();
+        return expected_exception == NULL;
+    }
+    mp_obj_t exception = MP_OBJ_FROM_PTR(nlr.ret_val);
+    if (mp_obj_get_type(exception) == expected_exception) {
+        return true;
+    }
+    mp_obj_print_exception(&mp_plat_print, exception);
+    return false;
+}
+
+int palmpy_run_smoke(void *stack_top, size_t stack_size, void *heap) {
+    static const char smoke_script[] =
+        "import gc, sys\n"
+        "assert sys.byteorder == 'big'\n"
+        "print('Hello from PalmPy!')\n"
+        "def exercise(seed):\n"
+        "    saved = [seed, bytes(128)]\n"
+        "    assert 12345 * seed == 382695\n"
+        "    assert (123456 // seed, 123456 % seed) == (3982, 14)\n"
+        "    try:\n"
+        "        1 // (seed - 31)\n"
+        "    except ZeroDivisionError:\n"
+        "        pass\n"
+        "    else:\n"
+        "        raise AssertionError('expected division to fail')\n"
+        "    for i in range(512):\n"
+        "        bytes(256)\n"
+        "        if i % 200 == 199:\n"
+        "            gc.collect()\n"
+        "    try:\n"
+        "        bytes(65536)\n"
+        "    except MemoryError:\n"
+        "        pass\n"
+        "    else:\n"
+        "        raise AssertionError('allocation unexpectedly succeeded')\n"
+        "    gc.collect()\n"
+        "    assert saved == [31, bytes(128)]\n"
+        "    assert gc.mem_free() > 16384\n"
+        "exercise(31)\n"
+        "print('Python arithmetic, exceptions and GC passed')\n";
+
+    const volatile uint32_t endian_probe = UINT32_C(0x01020304);
+    if (*(const volatile uint8_t *)&endian_probe != 1) {
+        return 1;
+    }
+    mp_cstack_init_with_top(stack_top, stack_size);
+    gc_init(heap, (uint8_t *)heap + PALMPY_SMOKE_HEAP_SIZE);
+    mp_init();
+    mp_printf(&mp_plat_print, "MicroPython %d.%d.%d, m68000 big-endian, %u-byte GC heap\n",
+        MICROPY_VERSION_MAJOR, MICROPY_VERSION_MINOR, MICROPY_VERSION_MICRO, PALMPY_SMOKE_HEAP_SIZE);
+    bool passed = run_python(smoke_script, NULL)
+        && run_python("raise ValueError('caught by C')", &mp_type_ValueError)
+        && run_python("print('Uncaught Python exception crossed the C boundary')", NULL);
+    mp_deinit();
+    return passed ? 0 : 1;
+}

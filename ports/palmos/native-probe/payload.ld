@@ -1,0 +1,30 @@
+ENTRY(probe_entry)
+
+/* Every bank can live at a different Palm OS address. High words identify
+ * banks in link-time addresses; low words are offsets within those banks. */
+SECTIONS {
+    .payload0 0x00000 : {
+        *(.text.probe_entry)
+        *compile.o(.text .text.*)
+        *emitbc.o(.text .text.*)
+        *emitcommon.o(.text .text.*)
+        *lexer.o(.text .text.*)
+        *parse.o(.text .text.*)
+    }
+    payload0_data_end = .;
+    payload0_memory_end = .;
+
+    .payload1 0x10000 : { *(.text .text.*) }
+    payload1_data_end = .;
+    payload1_memory_end = .;
+
+    .payload2 0x20000 : {
+        *(.rodata .rodata.*)
+        *(.data .data.*)
+    }
+    payload2_data_end = .;
+    .payload2_bss (NOLOAD) : { *(.bss .bss.* COMMON) }
+    payload2_memory_end = .;
+
+    /DISCARD/ : { *(.note* .comment .eh_frame*) }
+}

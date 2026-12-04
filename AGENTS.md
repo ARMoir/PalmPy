@@ -18,3 +18,9 @@ PalmPy is a native MicroPython port for classic Palm OS, not a fork of Pippy's i
 5. Test in emulator then TRGpro; record ROM, toolchain revision, code/heap sizes and results. Never mark a build or runtime verified without evidence.
 
 Reference projects (review licenses and cite copied code): https://github.com/yunkya2/micropython-x68k (68K architecture), https://github.com/retroprom/pippy (Palm OS integration only), https://github.com/jichu4n/prc-tools-remix, https://github.com/jichu4n/palm-os-sdk, https://palm2000.com/articles/17 (modern GCC route).
+
+## Verified bring-up milestone
+
+- The native `PalmPy.prc` runs an embedded MicroPython v1.29.0 smoke script with a 32 KiB GC heap and a dedicated 12 KiB stack. Keep the Palm launcher on the 16-bit SDK ABI and the interpreter on a 32-bit freestanding ABI.
+- The patched Palm GCC 9.1 compiles the launcher and ABI probe. Its 32-bit mode crashes internally on upstream VM sources, so build the interpreter with GNU `m68k-linux-gnu-gcc` and no Linux runtime. Keep individually relocatable Palm banks within the 60 KiB build limit.
+- Both PRCs passed structural validation and executed under Unicorn m68000 with modeled Palm traps. The separate Linux ELF passed QEMU m68000 with GCC 9.4.0 and QEMU 7.2.22. A Palm ROM launch and physical TRGpro run remain to be verified. See [port build and verification notes](ports/palmos/README.md).

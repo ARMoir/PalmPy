@@ -5,9 +5,14 @@ BUILD_PRC ?= build-prc
 PALM_SDK ?= 3.5
 BUILD := build
 
-.PHONY: all smoke clean
+.PHONY: all smoke native-probe native clean
 all: smoke
 smoke: $(BUILD)/PalmPySmoke.prc
+native-probe:
+	$(MAKE) -C native-probe
+
+native:
+	$(MAKE) -C native-probe runtime
 
 $(BUILD):
 	mkdir -p $@

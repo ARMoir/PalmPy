@@ -1,0 +1,213 @@
+#include <PalmOS.h>
+#include "payload.h"
+
+_Static_assert(sizeof(int) == 2 && sizeof(UInt16) == 2 && sizeof(UInt32) == 4, "expected Palm SDK ABI");
+_Static_assert(sizeof(void *) == 4, "expected 32-bit pointers");
+_Static_assert(__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__, "expected big endian");
+
+/* The meta resource has a header, per-segment sizes, then virtual relocation addresses. */
+struct payload_header {
+    uint32_t segments;
+    uint32_t entry_address;
+    uint32_t fixups;
+};
+
+struct payload_segment {
+    uint32_t file_size;
+    uint32_t memory_size;
+};
+
+struct loaded_segment {
+    void *allocation;
+    uint8_t *image;
+};
+
+#define MAX_SEGMENTS 4
+#define MAX_SEGMENT_BYTES (60UL * 1024UL)
+
+_Static_assert(sizeof(struct payload_header) == 12, "payload header layout differs from packager");
+_Static_assert(sizeof(struct payload_segment) == 8, "segment layout differs from packager");
+
+#ifdef PALMPY_RUNTIME
+struct print_buffer {
+    uint32_t length;
+    char text[192];
+};
+
+uint32_t palmpy_call_payload(probe_entry_t entry, probe_callback_t callback, void *context, void *stack_top);
+
+static uint32_t output_callback(void *context, const uint8_t *bytes, uint32_t length) {
+    struct print_buffer *output = context;
+    uint32_t available = sizeof(output->text) - output->length - 1;
+    uint32_t count = length < available ? length : available;
+    for (uint32_t i = 0; i < count; ++i) {
+        output->text[output->length + i] = (char)bytes[i];
+    }
+    output->length += count;
+    output->text[output->length] = '\0';
+    return count;
+}
+#endif
+
+#ifndef PALMPY_RUNTIME
+static uint32_t test_callback(void *context, const uint8_t *marker, uint32_t value) {
+    (void)context;
+    uint8_t copy[4];
+    MemMove(copy, marker, sizeof(copy));
+    if (copy[0] == 'P' && copy[1] == 'y' && copy[2] == '3' && copy[3] == '5' && value == PROBE_CALLBACK_VALUE) {
+        return PROBE_CALLBACK_RESULT;
+    }
+    return 0;
+}
+#endif
+
+static uint8_t *align_word(void *allocation) {
+    return (uint8_t *)(((uintptr_t)allocation + 3) & ~(uintptr_t)3);
+}
+
+static Boolean copy_segment(DmResID index, uint8_t *image, uint32_t size) {
+    MemHandle resource = DmGet1Resource('PyIm', index);
+    if (resource == NULL) {
+        return false;
+    }
+    const uint8_t *bytes = MemHandleLock(resource);
+    Boolean valid = bytes != NULL && MemHandleSize(resource) == size;
+    if (bytes != NULL) {
+        if (valid) {
+            MemMove(image, bytes, (Int32)size);
+        }
+        MemHandleUnlock(resource);
+    }
+    DmReleaseResource(resource);
+    return valid;
+}
+
+static Boolean load_segments(uint32_t count, const struct payload_segment *segments, struct loaded_segment *loaded) {
+    for (uint32_t index = 0; index < count; ++index) {
+        uint32_t file_size = segments[index].file_size;
+        uint32_t memory_size = segments[index].memory_size;
+        if (file_size > memory_size || memory_size > MAX_SEGMENT_BYTES) {
+            return false;
+        }
+        if (memory_size == 0) {
+            continue;
+        }
+        loaded[index].allocation = MemPtrNew(memory_size + 3);
+        if (loaded[index].allocation == NULL) {
+            return false;
+        }
+        loaded[index].image = align_word(loaded[index].allocation);
+        MemSet(loaded[index].image, (Int32)memory_size, 0);
+        if (file_size != 0 && !copy_segment((DmResID)index, loaded[index].image, file_size)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static Boolean relocate(const struct payload_header *header, const struct payload_segment *segments,
+    const struct loaded_segment *loaded) {
+    const uint32_t *fixups = (const uint32_t *)(segments + header->segments);
+    uint32_t previous = 0;
+    for (uint32_t i = 0; i < header->fixups; ++i) {
+        uint32_t address = fixups[i];
+        uint32_t segment = address >> 16;
+        uint32_t offset = address & UINT16_MAX;
+        if (segment >= header->segments || offset % 2 || offset + 4 > segments[segment].file_size ||
+            (i != 0 && address < previous + 4)) {
+            return false;
+        }
+        uint32_t *location = (uint32_t *)(loaded[segment].image + offset);
+        uint32_t target = *location >> 16;
+        uint32_t target_offset = *location & UINT16_MAX;
+        if (target >= header->segments || loaded[target].image == NULL || target_offset > segments[target].memory_size) {
+            return false;
+        }
+        *location = (uintptr_t)loaded[target].image + target_offset;
+        previous = address;
+    }
+    return true;
+}
+
+static Boolean call_entry(probe_entry_t entry, probe_callback_t callback, void *context) {
+    #ifdef PALMPY_RUNTIME
+    void *stack = MemPtrNew(PALMPY_RUNTIME_STACK_BYTES + 3);
+    if (stack == NULL) {
+        return false;
+    }
+    void *stack_top = align_word(stack) + PALMPY_RUNTIME_STACK_BYTES;
+    Boolean passed = palmpy_call_payload(entry, callback, context, stack_top) == 0;
+    MemPtrFree(stack);
+    return passed;
+    #else
+    return entry(callback, context, NULL) == 0;
+    #endif
+}
+
+static Boolean run_segments(const struct payload_header *header, uint32_t length,
+    probe_callback_t callback, void *context) {
+    if (length < sizeof(*header) || length % 4 != 0 || header->segments == 0 || header->segments > MAX_SEGMENTS) {
+        return false;
+    }
+    uint32_t table_size = sizeof(*header) + header->segments * sizeof(struct payload_segment);
+    if (length < table_size || header->fixups == 0 || header->fixups != (length - table_size) / 4) {
+        return false;
+    }
+    const struct payload_segment *segments = (const struct payload_segment *)(header + 1);
+    uint32_t entry_segment = header->entry_address >> 16;
+    uint32_t entry_offset = header->entry_address & UINT16_MAX;
+    if (entry_segment >= header->segments || entry_offset % 2 != 0 || entry_offset >= segments[entry_segment].file_size) {
+        return false;
+    }
+
+    struct loaded_segment loaded[MAX_SEGMENTS];
+    MemSet(loaded, sizeof(loaded), 0);
+    Boolean passed = false;
+    if (load_segments(header->segments, segments, loaded) && relocate(header, segments, loaded)) {
+        probe_entry_t entry = (probe_entry_t)(loaded[entry_segment].image + entry_offset);
+        passed = call_entry(entry, callback, context);
+    }
+    for (uint32_t index = 0; index < header->segments; ++index) {
+        if (loaded[index].allocation != NULL) {
+            MemPtrFree(loaded[index].allocation);
+        }
+    }
+    return passed;
+}
+static Boolean run_image(probe_callback_t callback, void *context) {
+    MemHandle resource = DmGet1Resource('PyRl', 0);
+    if (resource == NULL) {
+        return false;
+    }
+
+    uint32_t length = MemHandleSize(resource);
+    const struct payload_header *header = MemHandleLock(resource);
+    Boolean passed = header != NULL && run_segments(header, length, callback, context);
+    if (header != NULL) {
+        MemHandleUnlock(resource);
+    }
+    DmReleaseResource(resource);
+    return passed;
+}
+
+UInt32 __attribute__((section(".start"))) palmpy_start(void) {
+    SysAppInfoPtr app;
+    void *previous;
+    void *globals;
+    if (SysAppStartup(&app, &previous, &globals) != errNone) {
+        return 1;
+    }
+    if (app->cmd == sysAppLaunchCmdNormalLaunch) {
+        #ifdef PALMPY_RUNTIME
+        struct print_buffer output;
+        output.length = 0;
+        output.text[0] = '\0';
+        Boolean passed = run_image(output_callback, &output);
+        FrmCustomAlert(passed ? 1000 : 1001, output.text, "", "");
+        #else
+        FrmAlert(run_image(test_callback, NULL) ? 1000 : 1001);
+        #endif
+    }
+    SysAppExit(app, previous, globals);
+    return 0;
+}

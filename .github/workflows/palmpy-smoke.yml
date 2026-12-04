@@ -1,10 +1,12 @@
-name: PalmPy native smoke
+name: PalmPy
 on:
   push:
     branches: ['master', 'palmpy/**']
     tags: ['palmpy-smoke-v*']
     paths:
       - 'ports/palmos/**'
+      - 'py/**'
+      - 'shared/runtime/**'
       - '.github/workflows/palmpy-smoke.yml'
       - 'README.md'
       - 'AGENTS.md'
@@ -12,6 +14,8 @@ on:
     branches: [master]
     paths:
       - 'ports/palmos/**'
+      - 'py/**'
+      - 'shared/runtime/**'
       - '.github/workflows/palmpy-smoke.yml'
   workflow_dispatch:
 permissions:
@@ -20,7 +24,60 @@ concurrency:
   group: palmpy-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  native:
+    name: Palm OS Python and ABI PRCs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the interpreter cross-compiler
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y gcc-m68k-linux-gnu libc6-dev-m68k-cross
+          m68k-linux-gnu-gcc --version
+      - name: Fetch the pinned Palm GCC and PilRC
+        run: |
+          cd "$RUNNER_TEMP"
+          curl --fail --location --retry 3 -o palmdev.zip https://palm2000.com/storage/files/17-file-palmdev_V3.zip
+          curl --fail --location --retry 3 -o pilrc.deb https://old-releases.ubuntu.com/ubuntu/pool/universe/p/pilrc/pilrc_3.2-3build1_amd64.deb
+          echo '9c624db70a2edd87a281871d175bb968c618b13bae61fbdc6a576abeb26bca6c  palmdev.zip' | sha256sum -c
+          echo '20f117743fcb0c18d96e11de74ce8a234cb5819634b71af28820c0b61853b07f  pilrc.deb' | sha256sum -c
+          unzip -q palmdev.zip
+          dpkg-deb -x pilrc.deb pilrc
+          palmdev_V3/buildtools/toolchain/bin/m68k-none-elf-gcc --version
+      - name: Build and verify the Palm PRCs
+        run: |
+          make -j2 -C ports/palmos native-probe native \
+            PALMDEV="$RUNNER_TEMP/palmdev_V3" PILRC="$RUNNER_TEMP/pilrc/usr/bin/pilrc"
+      - name: Run the packaged 68000 programs with modeled Palm traps
+        run: |
+          python3 -m venv "$RUNNER_TEMP/palm-test"
+          "$RUNNER_TEMP/palm-test/bin/python" -m pip install unicorn==2.1.4
+          "$RUNNER_TEMP/palm-test/bin/python" ports/palmos/native-probe/test_prc.py ports/palmos/build/native-probe/PalmPyAbi.prc
+          "$RUNNER_TEMP/palm-test/bin/python" ports/palmos/native-probe/test_prc.py --runtime ports/palmos/build/native-probe/runtime/PalmPy.prc
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PalmPy-native
+          path: |
+            ports/palmos/build/native-probe/runtime/PalmPy.prc
+            ports/palmos/build/native-probe/PalmPyAbi.prc
+          if-no-files-found: error
+  m68000:
+    name: MicroPython on emulated 68000 (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the cross-compiler and emulator
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y gcc-m68k-linux-gnu libc6-dev-m68k-cross qemu-user
+          m68k-linux-gnu-gcc --version
+          qemu-m68k --version
+      - name: Test upstream MicroPython with a 32 KiB GC heap
+        run: make -C ports/palmos/m68k-smoke -j2 test
   smoke:
+    name: Classic Palm OS C smoke PRC
     permissions:
       contents: read
     runs-on: ubuntu-24.04
@@ -28,15 +85,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Fetch archived SDK
-        run: git clone --depth 1 https://github.com/jichu4n/palm-os-sdk.git "$RUNNER_TEMP/palm-sdk"
-      - name: Build classic 68K smoke PRC
         run: |
-          docker pull tomari/prc-tools-remix:latest
-          docker image inspect --format '{{index .RepoDigests 0}}' tomari/prc-tools-remix:latest
-          git -C "$RUNNER_TEMP/palm-sdk" rev-parse HEAD
+          git init "$RUNNER_TEMP/palm-sdk"
+          git -C "$RUNNER_TEMP/palm-sdk" fetch --depth 1 https://github.com/jichu4n/palm-os-sdk.git 1fa22066ca0f8b74949c14dd1d626294145d1c09
+          git -C "$RUNNER_TEMP/palm-sdk" checkout --detach FETCH_HEAD
+      - name: Build classic 68K smoke PRC
+        env:
+          PRC_TOOLS_IMAGE: tomari/prc-tools-remix@sha256:64cbe91d0418ca87cb9c249decd08b29bd6f73af6440ce4442671ebb0611cfda
+        run: |
+          docker pull "$PRC_TOOLS_IMAGE"
           docker run --rm --user 0 --entrypoint /bin/sh \
             -v "$GITHUB_WORKSPACE:/src" -v "$RUNNER_TEMP/palm-sdk:/opt/palmdev:ro" \
-            tomari/prc-tools-remix:latest -ec 'palmdev-prep /opt/palmdev; m68k-palmos-gcc --version; make -C /src/ports/palmos smoke'
+            "$PRC_TOOLS_IMAGE" -ec 'palmdev-prep /opt/palmdev; m68k-palmos-gcc --version; make -C /src/ports/palmos smoke'
       - name: Verify database structure
         run: python3 ports/palmos/verify_prc.py ports/palmos/build/PalmPySmoke.prc
       - uses: actions/upload-artifact@v4

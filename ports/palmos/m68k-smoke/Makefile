@@ -1,0 +1,33 @@
+# Linux user-mode CPU test for the PalmPy interpreter configuration.
+include ../../../py/mkenv.mk
+include $(TOP)/py/py.mk
+
+CROSS_COMPILE ?= m68k-linux-gnu-
+QEMU ?= qemu-m68k
+CPU_FLAGS = -m68000 -msoft-float -malign-int
+CFLAGS += -I. -I$(TOP) -I$(BUILD) $(CPU_FLAGS) -std=gnu11 -Os -Wall
+CFLAGS += -ffreestanding -fno-pie -fno-stack-protector -fdata-sections -ffunction-sections -DNDEBUG
+LDFLAGS += $(CPU_FLAGS) -static -nostdlib -Wl,--gc-sections
+CSUPEROPT = -Os
+
+SRC_C = arithmetic.c linux.c runtime.c shared/libc/string0.c shared/libc/printf.c
+SRC_QSTR += runtime.c
+OBJ = $(PY_CORE_O) $(addprefix $(BUILD)/,$(SRC_C:.c=.o)) $(BUILD)/registers.o $(BUILD)/start.o
+ELF = $(BUILD)/palmpy-m68000.elf
+
+all: $(ELF)
+
+$(ELF): $(OBJ)
+	$(ECHO) "LINK $@"
+	$(Q)$(CC) $(LDFLAGS) -o $@ $^
+	$(Q)$(SIZE) $@
+
+.PHONY: test
+test: $(ELF)
+	$(Q)$(CROSS_COMPILE)readelf -h $<
+	$(Q)ulimit -c 0; timeout 30s $(QEMU) -cpu m68000 $< > $(BUILD)/smoke.out \
+	    || { status=$$?; cat $(BUILD)/smoke.out; exit $$status; }
+	$(Q)cat $(BUILD)/smoke.out
+	$(Q)printf '%s\n' 'MicroPython 1.29.0, m68000 big-endian, 32768-byte GC heap' 'Hello from PalmPy!' 'Python arithmetic, exceptions and GC passed' 'Uncaught Python exception crossed the C boundary' | diff -u - $(BUILD)/smoke.out
+
+include $(TOP)/py/mkrules.mk

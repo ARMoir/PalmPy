@@ -1,6 +1,19 @@
 # PalmPy — Python 3 for classic Palm OS
 
-**Status:** bring-up only. The smoke application is native C and does not contain a Python interpreter yet. Based on MicroPython v1.29.0. Reference device: TRGpro 8022A / Palm OS 3.5.
+PalmPy targets the TRGpro 8022A and Palm OS 3.5 using the upstream MicroPython v1.29.0 core.
+
+## Build the native Python smoke app
+
+Use an x86-64 Linux host with GNU Make, Python 3, `gcc-m68k-linux-gnu`, `libc6-dev-m68k-cross`, and the verified Palm GCC and PilRC downloads below. Point `PALMDEV` at the extracted PalmDev V3 bundle and `PILRC` at PilRC 3.2.
+
+```sh
+make -C ports/palmos native-probe native PALMDEV=/path/to/palmdev_V3 PILRC=/path/to/pilrc
+```
+
+- `build/native-probe/runtime/PalmPy.prc` displays the output of one built-in Python script. The script exercises arithmetic, Python and C exception handling, and garbage collection with a 32 KiB heap.
+- `build/native-probe/PalmPyAbi.prc` is a smaller native test of resource loading, writable globals, initialized pointers, and the Palm SDK calling convention.
+
+The build checks the application header, required resources, code banks, and relocation metadata in each PRC. The launcher links against Palm OS traps and uses the 16-bit SDK C ABI. The interpreter uses a 32-bit C ABI and links without Linux libraries or system calls. It is copied into separately allocated, relocated banks. The launcher uses a separate 12 KiB interpreter stack and captures Python's output for a Palm alert. This milestone runs the built-in smoke script on launch.
 
 ## Build the native smoke test
 
@@ -11,17 +24,37 @@ Install classic PRC-Tools, PilRC, and Palm OS 3.5 SDK (see AGENTS.md). Run palmd
 
 The smoke application displays whether a 32 KiB dynamic heap allocation succeeded; it frees the block before showing the alert. Install PalmPySmoke.prc via HotSync or an emulator. Tap OK to return to the launcher. Report the ROM version and whether allocation succeeded.
 
-CI uses a legacy PRC-Tools container for this milestone only; it is not capable of compiling the modern interpreter. The container tag and SDK checkout are initially floating; pin digests/revisions once the first successful run is recorded. The GitHub workflow publishes a smoke artifact, not a public release.
+CI uses the legacy PRC-Tools container and SDK revisions recorded in [the last successful master build before the workflow cleanup](https://github.com/ARMoir/PalmPy/actions/runs/47388997207). The GitHub workflow uploads the smoke PRC on ordinary builds. Deliberate `palmpy-smoke-v*` tags publish a smoke-only prerelease.
 
 ## Modern compiler and interpreter
 
-The patched GCC 9.1 m68k-none-elf toolchain described at https://palm2000.com/articles/17 uses special Palm trap handling, SDK patches, startup code and resource packaging. It is NOT the classic m68k-palmos-gcc shipped with PRC-Tools. Investigate its availability and reproducibility, verify a second Hello World using that compiler, then implement the VM integration. Modern compiler download provenance and hashes must be recorded before automated installation.
+The GCC 9.1 Palm build adds `__raw_inline__` for SDK trap wrappers. The patch set also changes pointer returns to A0, with corresponding adjustments for Palm's 16-bit `int` ABI. The compiler and SDK wrappers must agree on the ABI, including stack argument widths. [GCC 9.1 announcement](https://www.reddit.com/r/Palm/comments/fu5870/announce_new_gcc_or_palmos/) · [MacPorts build recipe and patches](https://github.com/macports/macports-ports/tree/master/palm/m68k-palm-elf-gcc).
+
+The prebuilt Linux compiler from Palm2000 is distributed in the [PalmDev V3 bundle](https://palm2000.com/storage/files/17-file-palmdev_V3.zip), SHA-256 `9c624db70a2edd87a281871d175bb968c618b13bae61fbdc6a576abeb26bca6c`. Its example packages vectors, text, and read-only data, leaving writable `.data` and `.bss` out of the PRC. A VM needs initialized pointers as well as writable state. [Palm2000 build example](https://palm2000.com/articles/17).
+
+The downloaded Palm GCC 9.1 compiles the launcher and ABI probe. In 32-bit C mode, it crashes during RTL expansion of upstream `py/gc.c` and `py/mpprint.c` with `-m68000 -Os`. The interpreter is therefore compiled with the regular GNU m68k cross-compiler and linked as a freestanding payload. CI extracts PilRC 3.2 from the [archived Ubuntu amd64 package](https://old-releases.ubuntu.com/ubuntu/pool/universe/p/pilrc/pilrc_3.2-3build1_amd64.deb), SHA-256 `20f117743fcb0c18d96e11de74ce8a234cb5819634b71af28820c0b61853b07f`.
+
+Classic PRC-Tools creates `code 0` and `data 0` resources and, when needed, `rloc 0` relocations. Its startup loads additional code resources and uses entries in the A5-relative globals for intersegment calls. The 68000's direct PC-relative addressing and Palm OS's per-resource size limit make this a linker and startup problem as well as a packaging problem. A modern alternative would pair GCC's `-msep-data` A5-relative option with a compatible ELF-to-PRC packager and startup. [PRC-Tools resource limits and multisegment design](https://prc-tools.sourceforge.net/cgi-bin/info/special%2Bprojects.html) · [PRC-Tools resource generator](https://github.com/jichu4n/prc-tools-remix/blob/master/prc-tools-2.3/tools/binres.cpp#L588) · [GCC 9.1 m68k A5 implementation](https://github.com/gcc-mirror/gcc/blob/releases/gcc-9.1.0/gcc/config/m68k/m68k.c#L588).
+
+The X68000 port is a useful reference for pointer-sized integer types, four-byte object alignment and conservative register and stack scanning. It uses a v1.25.0 fork and Human68k's executable format and toolchain. PalmPy keeps the upstream v1.29.0 core. [X68000 port and build instructions](https://github.com/yunkya2/micropython-x68k/blob/port-x68k/ports/x68k/README.md) · [X68000 port configuration](https://github.com/yunkya2/micropython-x68k/blob/port-x68k/ports/x68k/mpconfigport.h).
+
+Palm documents a 256 KiB dynamic heap on OS 3.5 devices with at least 4 MB of physical RAM. System and application allocations share that heap, and `MemPtrNew` limits each chunk to just under 64 KiB. PalmPy caps each interpreter bank at 60 KiB. [Palm OS Memory Manager](https://palm.wiki/development/docs/601/PalmOSReference/MemoryManager.html) · [Palm OS heap sizes and layout](https://palm.wiki/development/docs/601/PalmOSCompanion/Memory.html).
+
+## Supporting 68000 CPU test
+
+Run the same Python smoke script locally with GNU Make, Python 3, the GNU m68k cross-compiler and its headers, and `qemu-m68k` 7.2 or newer.
+
+```sh
+make -C ports/palmos/m68k-smoke -j2 test
+```
+
+This test runs a freestanding big-endian ELF under QEMU's `m68000` CPU model. A Linux adapter supplies process startup, output, and exit. It checks the interpreter and CPU ABI independently of the native Palm launcher and resources. The local run passed with GCC 9.4.0 and QEMU 7.2.22. QEMU 4.2.1 on the same host crashed before executing the ELF.
 
 ## Acceptance gates
 
 - M0: build valid application PRC; verify launch/exit and 32 KiB allocation on real Palm OS.
-- M1: modern toolchain, correct 68000 ABI, global data and code layout.
-- M2: execute real MicroPython source with print, arithmetic, exceptions, GC and low-memory failure handling. Start with 32 KiB GC heap.
+- M1: verify the modern toolchain, 68000 ABI, writable state, and segmented code.
+- M2: execute real MicroPython source on Palm OS with print, arithmetic, exceptions, GC, and low-memory failure handling. Start with a 32 KiB GC heap.
 - M3: native 160x160 editor and REPL with Graffiti support; persistent scripts.
 - M4: JSON and TRGpro-specific CF support; later Palm OS VFS as separate backend.
 

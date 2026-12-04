@@ -1,39 +1,27 @@
 # PalmPy
 
-**Python 3 for classic Palm OS devices.** Modern Python. Vintage Palm.
+PalmPy targets classic 68K Palm OS with MicroPython v1.29.0. The first target is the TRGpro 8022A with a DragonBall EZ and Palm OS 3.5.
 
-PalmPy is a native port of [MicroPython](https://github.com/micropython/micropython) targeting Motorola 68000-compatible Palm OS handhelds. It is not Pippy, an emulator, or a remote interpreter.
+[![PalmPy build](https://github.com/ARMoir/PalmPy/actions/workflows/palmpy-smoke.yml/badge.svg?branch=master)](https://github.com/ARMoir/PalmPy/actions/workflows/palmpy-smoke.yml)
 
-[![PalmPy native smoke](https://github.com/ARMoir/PalmPy/actions/workflows/palmpy-smoke.yml/badge.svg?branch=master)](https://github.com/ARMoir/PalmPy/actions/workflows/palmpy-smoke.yml)
+## Palm OS builds
 
-## Status
+**PalmPy.prc** is the native Python smoke app. On launch it runs a built-in script with a 32 KiB GC heap and shows the result in a Palm alert. The packaged 68000 code passed the Palm trap-model test, including arithmetic, exceptions, garbage collection, and allocation failure recovery. Validation with a Palm OS ROM and a physical TRGpro is pending. [PalmPy workflow and build artifacts](https://github.com/ARMoir/PalmPy/actions/workflows/palmpy-smoke.yml).
 
-Early development; no Python runtime yet. The native C smoke PRC compiled and passed structural validation in [CI run 47386795361](https://github.com/ARMoir/PalmPy/actions/runs/47386795361). It attempts to allocate and free 32 KiB of dynamic heap and displays an alert. Real-device execution has not been verified.
+**PalmPySmoke.prc** is the classic native C smoke app. It attempts to allocate and free 32 KiB of Palm OS dynamic memory and displays the result in an alert. CI compiled the app and verified its resources. ROM and TRGpro validation are pending. [Download the smoke build](https://github.com/ARMoir/PalmPy/actions/runs/47386795361/artifacts/15866853038) · [CI run](https://github.com/ARMoir/PalmPy/actions/runs/47386795361).
 
-[Download the first smoke artifact](https://github.com/ARMoir/PalmPy/actions/runs/47386795361/artifacts/15866853038) (GitHub login may be required). Unzip and install PalmPySmoke.prc on a Palm OS emulator or device. Report the ROM version and alert result.
+With classic PRC-Tools, PilRC, and the Palm OS 3.5 SDK installed, build and check the app with:
 
-## Target
+```sh
+make -C ports/palmos smoke
+python3 ports/palmos/verify_prc.py ports/palmos/build/PalmPySmoke.prc
+```
 
-- TRGpro 8022A: DragonBall EZ, 16 MHz, 8 MB physical RAM, monochrome 160 x 160.
-- Palm OS 3.5 initially; confirm exact ROM on hardware.
-- MicroPython v1.29.0 stable baseline, with a native 68K interpreter and eventual standalone PalmPy.prc.
-- Planned: REPL, script editor, Graffiti input, JSON, persistent scripts, and TRGpro CompactFlash support.
+See the [Palm port build and verification notes](ports/palmos/README.md) and [development instructions](AGENTS.md) for the modern toolchain, interpreter bring-up, and Palm OS ABI constraints.
 
-## Build and contribute
+## Development
 
-See [port build instructions](ports/palmos/README.md) and [development constraints](AGENTS.md). Classic PRC-Tools builds the initial smoke application; the interpreter will require a verified modern Palm-compatible compiler, ABI, stack and GC implementation.
-
-`master` is the PalmPy development line. The imported upstream development tip is preserved at `upstream/master`; upstream release tags and Git history remain available. The original upstream README is preserved as [README.upstream.md](README.upstream.md). Unrelated upstream CI definitions were removed from master (recoverable from Git history). Only PalmPy CI runs from the active workflow directory. The imported daily Dependabot version-update configuration was removed to avoid unnecessary CI churn. A deliberate tag matching `palmpy-smoke-v*` publishes a smoke-only prerelease after CI succeeds; no runtime release is implied.
-
-## Roadmap
-
-- [x] Import upstream MicroPython and create native smoke port
-- [x] Compile and structurally validate smoke PRC
-- [ ] Validate smoke PRC on actual TRGpro and emulator
-- [ ] Establish modern Palm OS compiler and verify ABI
-- [ ] Execute native Python 3 with GC and exceptions
-- [ ] Native REPL, editor and persistent scripts
-- [ ] JSON and TRGpro CompactFlash access
+`master` is the PalmPy development branch and runs the dedicated PalmPy workflow. `upstream/master` preserves the upstream development tip. Upstream release tags and history remain available. A `palmpy-smoke-v*` tag publishes a classic smoke prerelease after its build passes.
 
 ## License and references
 

@@ -1,0 +1,16 @@
+DATA "code" ID 1 "code.bin"
+#include "payload.rcp"
+
+ALERT ID 1000 INFORMATION
+BEGIN
+    TITLE "PalmPy ABI"
+    MESSAGE "68K payload ran. Writable globals, initialized pointers and Palm calls passed."
+    BUTTONS "OK"
+END
+
+ALERT ID 1001 ERROR
+BEGIN
+    TITLE "PalmPy ABI"
+    MESSAGE "The 68K payload could not be loaded or its ABI test failed."
+    BUTTONS "OK"
+END
