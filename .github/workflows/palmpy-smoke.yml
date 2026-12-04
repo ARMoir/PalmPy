@@ -1,0 +1,33 @@
+name: PalmPy native smoke
+on:
+  push:
+    branches: ['palmpy/**']
+    paths:
+      - 'ports/palmos/**'
+      - '.github/workflows/palmpy-smoke.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch archived SDK
+        run: git clone --depth 1 https://github.com/jichu4n/palm-os-sdk.git "$RUNNER_TEMP/palm-sdk"
+      - name: Build classic 68K smoke PRC
+        run: |
+          docker pull tomari/prc-tools-remix:latest
+          docker image inspect --format '{{index .RepoDigests 0}}' tomari/prc-tools-remix:latest
+          git -C "$RUNNER_TEMP/palm-sdk" rev-parse HEAD
+          docker run --rm --user 0 --entrypoint /bin/sh \
+            -v "$GITHUB_WORKSPACE:/src" -v "$RUNNER_TEMP/palm-sdk:/opt/palmdev:ro" \
+            tomari/prc-tools-remix:latest -ec 'palmdev-prep /opt/palmdev; m68k-palmos-gcc --version; make -C /src/ports/palmos smoke'
+      - name: Verify database structure
+        run: python3 ports/palmos/verify_prc.py ports/palmos/build/PalmPySmoke.prc
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PalmPy-native-smoke
+          path: ports/palmos/build/PalmPySmoke.prc
+          if-no-files-found: error
