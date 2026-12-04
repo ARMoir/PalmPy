@@ -15,6 +15,13 @@ make -C ports/palmos native-probe native PALMDEV=/path/to/palmdev_V3 PILRC=/path
 
 The build checks the application header, required resources, code banks, and relocation metadata in each PRC. The launcher links against Palm OS traps and uses the 16-bit SDK C ABI. The interpreter uses a 32-bit C ABI and links without Linux libraries or system calls. It is copied into separately allocated, relocated banks. The launcher uses a separate 12 KiB interpreter stack and captures Python's output for a Palm alert. This milestone runs the built-in smoke script on launch.
 
+### Verification
+
+- Palm m105, Palm OS 3.5.1: installed and ran the native `PalmPy.prc`. Its alert showed the version, 32 KiB heap, greeting, arithmetic, exception, and GC results. Tapping OK returned to the launcher. A second launch passed the same checks. [CloudpilotEmu 2.3.0](https://github.com/cloudpilot-emu/cloudpilot-emu/releases/tag/2.3.0).
+- A separate Palm V emulator session reached the startup-failure alert. Its cause remains unverified. Test the physical TRGpro separately and record its ROM and free dynamic heap.
+- Both packaged PRCs passed Unicorn 2.1.4 with the original 68000 CPU model and synthetic Palm traps. The test repositions the launcher and payload, checks the exact output, and forces each allocation to fail in turn to check cleanup. [PalmPy GitHub Actions run](https://github.com/ARMoir/PalmPy/actions/runs/47394950582).
+- The locally tested Python PRC was 106,379 bytes with 10 resources and 3,320 absolute fixups. The three banks use 23,412, 53,768 and 47,776 bytes of dynamic memory, plus alignment and a 12,288-byte stack. Its SHA-256 is `56a96a6c0f53d141b6a7297e1c0b7772f6278a519552721f8c2c4824250266aa`.
+
 ## Build the native smoke test
 
 Install classic PRC-Tools, PilRC, and Palm OS 3.5 SDK (see AGENTS.md). Run palmdev-prep after installing the SDK. With tools on PATH:
