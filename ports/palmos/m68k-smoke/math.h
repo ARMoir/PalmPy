@@ -68,6 +68,7 @@ double log(double);
 double log10(double);
 double log1p(double);
 double log2(double);
+double nan(const char *);
 double modf(double, double *);
 double nearbyint(double);
 double pow(double, double);

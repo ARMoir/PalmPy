@@ -36,6 +36,8 @@ extern const char palmpy_help_text[];
 #define MICROPY_FLOAT_FORMAT_IMPL (MICROPY_FLOAT_FORMAT_IMPL_APPROX)
 #define MICROPY_PY_BUILTINS_COMPLEX (1)
 #define MICROPY_PY_MATH (1)
+/* Use MicroPython's existing log2 fallback with bundled libm. */
+#define MP_NEED_LOG2 (1)
 #define MICROPY_PY_MATH_CONSTANTS (1)
 #define MICROPY_PY_MATH_SPECIAL_FUNCTIONS (1)
 #define MICROPY_PY_MATH_FACTORIAL (1)

@@ -47,6 +47,10 @@ assert math.isclose(math.sin(math.pi / 6), 0.5)
 assert math.isclose(math.cos(math.pi), -1.0)
 assert math.isclose(math.exp(1), math.e)
 assert math.isclose(math.log(8, 2), 3.0)
+assert math.isclose(math.log2(8), 3.0)
+assert math.copysign(1.0, -0.0) == -1.0
+assert math.copysign(-2.0, 1.0) == 2.0
+assert -7.5 // 2.0 == -4.0 and -7.5 % 2.0 == 0.5
 assert math.isclose(math.atan2(1, 1), math.pi / 4)
 assert math.floor(-1.25) == -2 and math.ceil(1.25) == 2
 assert math.isinf(float('inf')) and math.isnan(float('nan'))
