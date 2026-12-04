@@ -32,7 +32,8 @@ SECTIONS {
     payload0_memory_end = .;
 
     /* Capture numeric code before the catch-all core text bank. */
-    .payload4 0x40000 : {
+    . = 0x40000;
+    .payload4 : {
         *objfloat.o(.text .text.*)
         *objcomplex.o(.text .text.*)
         *objint_mpz.o(.text .text.*)
@@ -48,15 +49,18 @@ SECTIONS {
     payload4_data_end = .;
     payload4_memory_end = .;
 
-    .payload5 0x50000 : { *libm_dbl/*.o(.text .text.*) }
+    . = 0x50000;
+    .payload5 : { *libm_dbl/*.o(.text .text.*) }
     payload5_data_end = .;
     payload5_memory_end = .;
 
-    .payload1 0x10000 : { *(.text .text.*) }
+    . = 0x10000;
+    .payload1 : { *(.text .text.*) }
     payload1_data_end = .;
     payload1_memory_end = .;
 
-    .payload2 0x20000 : {
+    . = 0x20000;
+    .payload2 : {
         *(.rodata .rodata.*)
         *(.data .data.*)
     }

@@ -14,10 +14,3 @@ float fabsf(float x) {
     v.u &= UINT32_C(0x7fffffff);
     return v.f;
 }
-int __fpclassifyd(double);
-int __signbitd(double);
-int __fpclassify(double x) { return __fpclassifyd(x); }
-int __signbit(double x) { return __signbitd(x); }
-int __isnan(double x) { return __fpclassifyd(x) == FP_NAN; }
-int __isinf(double x) { return __fpclassifyd(x) == FP_INFINITE ? (__signbitd(x) ? -1 : 1) : 0; }
-int __finite(double x) { int c = __fpclassifyd(x); return c != FP_NAN && c != FP_INFINITE; }
