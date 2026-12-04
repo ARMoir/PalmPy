@@ -17,8 +17,10 @@ The build checks the application header, required resources, code banks, and rel
 
 ### Verification
 
+- **Physical TRGpro 8022A — passed, December 4, 2026.** Owner photo shows the native MicroPython 1.29.0 greeting, big-endian m68000, 32,768-byte GC heap, arithmetic/exception/GC success, and the deliberate exception crossing the C boundary. Owner confirms tapping OK returns to the launcher. Device has a replacement Palm III front casing; it is a TRGpro. Installed ROM version, free dynamic heap, exact installed artifact hash, and repeated launch have not been recorded.
+
 - Palm m105, Palm OS 3.5.1: installed and ran the native `PalmPy.prc`. Its alert showed the version, 32 KiB heap, greeting, arithmetic, exception, and GC results. Tapping OK returned to the launcher. A second launch passed the same checks. [CloudpilotEmu 2.3.0](https://github.com/cloudpilot-emu/cloudpilot-emu/releases/tag/2.3.0).
-- A separate Palm V emulator session reached the startup-failure alert. Its cause remains unverified. Test the physical TRGpro separately and record its ROM and free dynamic heap.
+- A separate Palm V emulator session reached the startup-failure alert. Its cause remains unverified. The physical TRGpro subsequently passed; its ROM and free dynamic heap still need to be recorded.
 - Both packaged PRCs passed Unicorn 2.1.4 with the original 68000 CPU model and synthetic Palm traps. The test repositions the launcher and payload, checks the exact output, and forces each allocation to fail in turn to check cleanup. [PalmPy GitHub Actions run](https://github.com/ARMoir/PalmPy/actions/runs/47394950582).
 - The locally tested Python PRC was 106,379 bytes with 10 resources and 3,320 absolute fixups. The three banks use 23,412, 53,768 and 47,776 bytes of dynamic memory, plus alignment and a 12,288-byte stack. Its SHA-256 is `56a96a6c0f53d141b6a7297e1c0b7772f6278a519552721f8c2c4824250266aa`.
 
