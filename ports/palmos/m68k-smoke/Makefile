@@ -36,6 +36,8 @@ test: $(ELF)
 	$(Q)grep -Fx '43' $(BUILD)/smoke.out
 	$(Q)grep -Fx 'ValueError: Console error' $(BUILD)/smoke.out
 	$(Q)grep -F 'NameError:' $(BUILD)/smoke.out
-	$(Q)tail -n 1 $(BUILD)/smoke.out | grep -Fx 'Console reset passed'
+	$(Q)grep -Fx 'Console reset passed' $(BUILD)/smoke.out
+	$(Q)grep -Fx 'Score: 0' $(BUILD)/smoke.out
+	$(Q)tail -n 1 $(BUILD)/smoke.out | grep -Fx 'Examples passed'
 
 include $(TOP)/py/mkrules.mk

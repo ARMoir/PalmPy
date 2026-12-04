@@ -3,6 +3,7 @@
 #include "py/gc.h"
 #include "py/mphal.h"
 #include "smoke.h"
+#include "../native-probe/examples_source.h"
 
 static _Alignas(MICROPY_BYTES_PER_GC_BLOCK) uint8_t gc_heap[PALMPY_SMOKE_HEAP_SIZE];
 
@@ -50,6 +51,16 @@ int palmpy_smoke_main(void *stack_top) {
     palmpy_console_init(stack_top, 64 * 1024, gc_heap);
     if (!palmpy_console_exec(stack_top, 64 * 1024, "x", 1) ||
         palmpy_console_exec(stack_top, 64 * 1024, "print('Console reset passed')", 1)) return 1;
+    palmpy_console_end();
+    palmpy_console_init(stack_top, 64 * 1024, gc_heap);
+    if (palmpy_console_exec(stack_top, 64 * 1024, palmpy_clock_source, 0) ||
+        palmpy_console_exec(stack_top, 64 * 1024, "frame(12, 34, 0)", 1)) return 1;
+    palmpy_console_end();
+    palmpy_console_init(stack_top, 64 * 1024, gc_heap);
+    if (palmpy_console_exec(stack_top, 64 * 1024, palmpy_snake_source, 0) ||
+        palmpy_console_exec(stack_top, 64 * 1024, "frame(0)", 1) ||
+        palmpy_console_exec(stack_top, 64 * 1024, "frame(1)", 1) ||
+        palmpy_console_exec(stack_top, 64 * 1024, "print('Examples passed')", 1)) return 1;
     palmpy_console_end();
     return 0;
 }

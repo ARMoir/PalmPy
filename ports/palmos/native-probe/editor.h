@@ -8,6 +8,8 @@
 #define EDIT_UP 2006
 #define EDIT_DOWN 2007
 #define EDIT_CONSOLE 2008
+#define EDIT_CLOCK 2009
+#define EDIT_SNAKE 2010
 #define OUTPUT_FORM 2100
 #define OUTPUT_FIELD 2101
 #define OUTPUT_DONE 2102
@@ -52,6 +54,7 @@ static void show_output(const char *text) {
 }
 
 #include "console.h"
+#include "examples_ui.h"
 static void palmpy_editor(void) {
     char *output = MemPtrNew(OUTPUT_MAX);
     if (output == NULL) {
@@ -95,6 +98,10 @@ static void palmpy_editor(void) {
             }
             if (id == EDIT_CONSOLE) {
                 if (!palmpy_console(form)) break;
+                continue;
+            }
+            if (id == EDIT_CLOCK || id == EDIT_SNAKE) {
+                if (!palmpy_example(form, id == EDIT_CLOCK)) break;
                 continue;
             }
             if (id == EDIT_OUTPUT) {
