@@ -82,7 +82,11 @@ $(BUILD)/editor/code.bin: $(BUILD)/editor/boot.elf
 $(BUILD)/editor/payload.rcp: $(BUILD)/runtime/runtime.elf package_payload.py payload.h | $(BUILD)/editor
 	$(PYTHON) package_payload.py "$(TOOLCHAIN)" "$<" "$(@D)"
 
-$(BUILD)/editor/PalmPy.prc: $(BUILD)/editor/code.bin $(BUILD)/editor/payload.rcp editor.rcp
+$(BUILD)/editor/icons.stamp: launcher_icons.py | $(BUILD)/editor
+	$(PYTHON) launcher_icons.py "$(@D)"
+	touch "$@"
+
+$(BUILD)/editor/PalmPy.prc: $(BUILD)/editor/code.bin $(BUILD)/editor/payload.rcp $(BUILD)/editor/icons.stamp editor.rcp
 	cp editor.rcp "$(@D)/editor.rcp"
 	cd "$(@D)" && "$(PILRC)" -ro -o PalmPy.prc -creator PyEd -type appl -name PalmPy editor.rcp
 	$(PYTHON) package_payload.py --verify "$@" "$(@D)" PyEd

@@ -108,6 +108,32 @@ def package(prefix, elf, output):
     print(f"Payload: {len(fixups)} absolute fixups, entry {entry:#x}")
 
 
+def verify_icon_family(data, dimensions):
+    """Low-density Palm bitmap headers; nextDepthOffset is in 4-byte words."""
+    offset = 0
+    depths = []
+    while True:
+        if len(data) - offset < 16:
+            raise ValueError("truncated icon bitmap header")
+        width, height, row_bytes, flags, depth, version, next_offset = struct.unpack_from(
+            ">HHHHBBH", data, offset
+        )
+        if (width, height) != dimensions or depth not in (1, 2, 4, 8):
+            raise ValueError(f"invalid launcher icon dimensions/depth: {(width, height, depth)}")
+        if row_bytes < (width * depth + 7) // 8:
+            raise ValueError("invalid icon row stride")
+        depths.append(depth)
+        if not next_offset:
+            break
+        step = next_offset * 4
+        if step < 16 or offset + step >= len(data):
+            raise ValueError("invalid icon family next-depth link")
+        offset += step
+    if depths != [1, 2, 4, 8]:
+        raise ValueError(f"missing icon family depths: {depths}")
+    print(f"Launcher icon {dimensions}: {depths} bpp verified")
+
+
 def verify(path, output, creator):
     content = path.read_bytes()
     if len(content) < 80 or content[60:68] != b"appl" + creator.encode("ascii") or not content[33] & 1:
@@ -145,6 +171,10 @@ def verify(path, output, creator):
     ui_resources = {(b"Talt", 1000), (b"Talt", 1001)}
     if creator == "PyEd":
         ui_resources |= {(b"tFRM", 2200), (b"tFRM", 2300), (b"tFRM", 2400), (b"tFRM", 2500)}
+        for rid, size in ((1000, (22, 22)), (1001, (15, 9))):
+            key = (b"tAIB", rid)
+            ui_resources.add(key)
+            verify_icon_family(resources.get(key, b""), size)
     if resources.keys() != expected.keys() | ui_resources:
         raise ValueError("unexpected Palm application resource directory")
     print(f"{path}: {len(content)} bytes, {count} resources; PRC structure verified")

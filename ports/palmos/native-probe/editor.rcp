@@ -1,6 +1,9 @@
 DATA "code" ID 1 "code.bin"
 #include "payload.rcp"
 
+ICONFAMILY "icon-large-1.bmp" "icon-large-2.bmp" "icon-large-4.bmp" "icon-large-8.bmp"
+SMALLICONFAMILY "icon-small-1.bmp" "icon-small-2.bmp" "icon-small-4.bmp" "icon-small-8.bmp"
+
 ALERT ID 1000 INFORMATION
 BEGIN
     TITLE "PalmPy"
