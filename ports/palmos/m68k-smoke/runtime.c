@@ -4,6 +4,7 @@
 #include "py/cstack.h"
 #include "py/gc.h"
 #include "py/runtime.h"
+#include "py/builtin.h"
 #include "smoke.h"
 
 #if !defined(__mc68000__) || !MP_ENDIANNESS_BIG
@@ -131,4 +132,23 @@ int palmpy_run_source(void *stack_top, size_t stack_size, void *heap, const char
     bool passed = run_python(source, NULL);
     mp_deinit();
     return passed ? 0 : 1;
+}
+
+/* In-memory io is available, but no filesystem backend is installed yet.
+ * Do not silently pretend to open a file. */
+static mp_obj_t palmpy_open(size_t n_args, const mp_obj_t *args, mp_map_t *kwargs) {
+    (void)n_args;
+    (void)args;
+    (void)kwargs;
+    mp_raise_NotImplementedError(MP_ERROR_TEXT("file storage not implemented"));
+}
+MP_DEFINE_CONST_FUN_OBJ_KW(mp_builtin_open_obj, 1, palmpy_open);
+
+/* Some cross-compiler headers lower memset to a fortified libc entry.
+ * Keep its bounds check even though the payload has no host libc. */
+void *__memset_chk(void *dest, int value, size_t count, size_t capacity) {
+    if (count > capacity) {
+        palmpy_smoke_fatal("Fatal: memset bounds check failed\n");
+    }
+    return memset(dest, value, count);
 }

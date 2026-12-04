@@ -6,7 +6,7 @@ CROSS_COMPILE ?= m68k-linux-gnu-
 QEMU ?= qemu-m68k
 CPU_FLAGS = -m68000 -msoft-float -malign-int
 CFLAGS += -I. -I$(TOP) -I$(BUILD) $(CPU_FLAGS) -std=gnu11 -Os -g -Wall
-CFLAGS += -ffreestanding -fno-pie -fno-stack-protector -fdata-sections -ffunction-sections -DNDEBUG
+CFLAGS += -ffreestanding -U_FORTIFY_SOURCE -fno-pie -fno-stack-protector -fdata-sections -ffunction-sections -DNDEBUG
 LDFLAGS += $(CPU_FLAGS) -static -nostdlib -Wl,--gc-sections
 CSUPEROPT = -Os
 

@@ -8,7 +8,7 @@ SMOKE = ports/palmos/m68k-smoke
 vpath mpconfigport.h $(TOP)/$(SMOKE)
 CPU_FLAGS = -m68000 -msoft-float -mno-short -malign-int
 CFLAGS += -I. -I../ -I$(TOP)/$(SMOKE) -I$(TOP) -I$(BUILD) $(CPU_FLAGS) -std=gnu11 -Os -Wall
-CFLAGS += -ffreestanding -fno-pic -fno-pie -fno-stack-protector -fdata-sections -ffunction-sections -DNDEBUG
+CFLAGS += -ffreestanding -U_FORTIFY_SOURCE -fno-pic -fno-pie -fno-stack-protector -fdata-sections -ffunction-sections -DNDEBUG
 LDFLAGS += $(CPU_FLAGS) -static -nostdlib -Wl,--gc-sections,--emit-relocs,-T,../payload.ld
 CSUPEROPT = -Os
 

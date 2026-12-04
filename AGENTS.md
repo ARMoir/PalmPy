@@ -34,3 +34,10 @@ Reference projects (review licenses and cite copied code): https://github.com/yu
 - Physical TRGpro validation: console execution, help, persistent imports, list comprehensions, GC (31808 -> 30720 -> 31776 bytes free), Clock and Snake rendering observed; Snake works but is slow. Preserve this baseline. Load browser uses read-only public marked Memo Pad records, bounded input, explicit Run/View Code; no automatic execution or memo write-back. New forms and database access need hardware verification.
 
 - PY86 module parity: portable integer-compatible modules first (JSON, errno, regex, SHA-256, random integer APIs, struct, array, collections, in-memory io, slicing). Test module behavior with the same GC heap and maintain PRC bank limits. Do not advertise float support, full CPython parity, or DOS-backed os/time/datetime/curses/open until implemented and verified on Palm. Keep successful hardware baseline releases intact.
+
+## Cross-platform Python application contract
+- CPython standard-library behavior is the reference for supported APIs; never add a Palm-only requirement to otherwise portable applications.
+- Keep one canonical Python application source for CPython, PY86 and PalmPy. Put platform adaptations below the Python API, not in application logic.
+- Test shared scripts unchanged under CPython and both vintage runtimes as their APIs become available. CI currently runs the shared module test under CPython and the same embedded source under emulated m68000; PY86 execution still needs its own gate.
+- Preserve the 32 KiB GC heap and Palm OS 3.x compatibility until measured evidence supports changing them. Publish only after all applicable regression gates pass.
+- Native module sequence: time/localtime and datetime.now, then curses screen and keyboard, then storage/open and external imports. Do not represent unavailable APIs as working; in-memory io is supported separately from persistent files.

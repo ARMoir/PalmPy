@@ -34,5 +34,6 @@ P = collections.namedtuple('P',('x','y'))
 assert P(1,2).y == 2
 assert io.StringIO('hello').read() == 'hello'
 assert [1,2,3][:-1] == [1,2]
-assert gc.mem_free() > 0
+if hasattr(gc, 'mem_free'):
+    assert gc.mem_free() > 0
 print('PASS portable_modules')

@@ -36,6 +36,7 @@ static const char module_tests[] =
 "assert P(1,2).y == 2\n"
 "assert io.StringIO('hello').read() == 'hello'\n"
 "assert [1,2,3][:-1] == [1,2]\n"
-"assert gc.mem_free() > 0\n"
+"if hasattr(gc, 'mem_free'):\n"
+"    assert gc.mem_free() > 0\n"
 "print('PASS portable_modules')\n"
 ;

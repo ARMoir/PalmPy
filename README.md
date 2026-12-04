@@ -48,3 +48,6 @@ Physical TRGpro 8022A testing on December 4, 2026 confirmed interactive console 
 ## PY86 standard-library compatibility
 
 The first expansion enables the upstream integer-compatible `json`, `errno`, `re`, `hashlib` (SHA-256), `random` (integer functions), `struct`, `array`, `collections`, and in-memory `io` modules, plus bytearray and basic slicing. The CPU regression uses an adapted [modtest.py](ports/palmos/examples/modtest.py). Availability is subject to successful CI and device testing. Floating-point JSON numbers, random floating-point functions, full math/complex/large integers, file-backed I/O, and the DOS-native `os`, `time`, `datetime`, `curses` and `open()` need further Palm-specific work. No claim of complete PY86 parity yet.
+
+### Shared application compatibility
+CPython is the behavioral reference for portable applications. The shared module regression now runs in CPython as well as the 68000 emulator, and publishing requires both tests. PalmPy's `open()` currently raises `NotImplementedError` because no filesystem backend exists. Native time/datetime and curses are the next targets; unchanged PythonClock and Snake across CPython, PY86 and PalmPy are acceptance goals, not yet completed.

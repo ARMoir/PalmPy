@@ -64,6 +64,22 @@ jobs:
             ports/palmos/build/native-probe/editor/PalmPyEditor.prc
           retention-days: 7
           if-no-files-found: error
+  cpython:
+    name: Shared Python compatibility (CPython)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test shared standard-library behavior
+        run: |
+          python3 ports/palmos/examples/modtest.py
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          source = Path('ports/palmos/examples/modtest.py').read_text()
+          header = Path('ports/palmos/m68k-smoke/module_tests.h').read_text()
+          embedded = ''.join(json.loads(line) for line in header.splitlines() if line.startswith('"'))
+          assert source == embedded, 'Embedded module regression is out of sync'
+          PY
   m68000:
     name: MicroPython on emulated 68000 (Linux)
     runs-on: ubuntu-24.04
@@ -128,7 +144,7 @@ jobs:
   rolling-release:
     name: Publish latest PalmPy build
     if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
-    needs: [native, m68000, smoke]
+    needs: [native, m68000, smoke, cpython]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
