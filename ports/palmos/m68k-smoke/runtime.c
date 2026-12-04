@@ -52,6 +52,10 @@ static bool run_python(const char *source, const mp_obj_type_t *expected_excepti
     return run_python_kind(source, expected_exception, MP_PARSE_FILE_INPUT);
 }
 void palmpy_console_init(void *stack_top, size_t stack_size, void *heap) {
+    /* The standalone port reuses the same storage for independent VMs.
+     * Clear stale GC roots, NLR state and cached VM pointers before rebuilding
+     * the heap. This matches the zeroed state of a newly loaded Palm payload. */
+    memset(&mp_state_ctx, 0, sizeof(mp_state_ctx));
     mp_cstack_init_with_top(stack_top, stack_size);
     gc_init(heap, (uint8_t *)heap + PALMPY_SMOKE_HEAP_SIZE);
     mp_init();
@@ -98,9 +102,7 @@ int palmpy_run_smoke(void *stack_top, size_t stack_size, void *heap) {
     if (*(const volatile uint8_t *)&endian_probe != 1) {
         return 1;
     }
-    mp_cstack_init_with_top(stack_top, stack_size);
-    gc_init(heap, (uint8_t *)heap + PALMPY_SMOKE_HEAP_SIZE);
-    mp_init();
+    palmpy_console_init(stack_top, stack_size, heap);
     mp_printf(&mp_plat_print, "MicroPython %d.%d.%d, m68000 big-endian, %u-byte GC heap\n",
         MICROPY_VERSION_MAJOR, MICROPY_VERSION_MINOR, MICROPY_VERSION_MICRO, PALMPY_SMOKE_HEAP_SIZE);
     bool passed = run_python(smoke_script, NULL)
@@ -112,9 +114,7 @@ int palmpy_run_smoke(void *stack_top, size_t stack_size, void *heap) {
 
 /* A fresh interpreter for each editor run; exceptions become text output. */
 int palmpy_run_source(void *stack_top, size_t stack_size, void *heap, const char *source) {
-    mp_cstack_init_with_top(stack_top, stack_size);
-    gc_init(heap, (uint8_t *)heap + PALMPY_SMOKE_HEAP_SIZE);
-    mp_init();
+    palmpy_console_init(stack_top, stack_size, heap);
     bool passed = run_python(source, NULL);
     mp_deinit();
     return passed ? 0 : 1;

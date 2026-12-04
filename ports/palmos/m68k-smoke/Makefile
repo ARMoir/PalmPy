@@ -5,7 +5,7 @@ include $(TOP)/py/py.mk
 CROSS_COMPILE ?= m68k-linux-gnu-
 QEMU ?= qemu-m68k
 CPU_FLAGS = -m68000 -msoft-float -malign-int
-CFLAGS += -I. -I$(TOP) -I$(BUILD) $(CPU_FLAGS) -std=gnu11 -Os -Wall
+CFLAGS += -I. -I$(TOP) -I$(BUILD) $(CPU_FLAGS) -std=gnu11 -Os -g -Wall
 CFLAGS += -ffreestanding -fno-pie -fno-stack-protector -fdata-sections -ffunction-sections -DNDEBUG
 LDFLAGS += $(CPU_FLAGS) -static -nostdlib -Wl,--gc-sections
 CSUPEROPT = -Os
@@ -26,7 +26,13 @@ $(ELF): $(OBJ)
 test: $(ELF)
 	$(Q)$(CROSS_COMPILE)readelf -h $<
 	$(Q)ulimit -c 0; timeout 30s $(QEMU) -cpu m68000 $< > $(BUILD)/smoke.out \
-	    || { status=$$?; cat $(BUILD)/smoke.out; exit $$status; }
+	    || { status=$?; cat $(BUILD)/smoke.out; \
+        if [ $status -ge 128 ]; then \
+          timeout 30s $(QEMU) -cpu m68000 -d in_asm,guest_errors -D $(BUILD)/crash.log $< >/dev/null 2>&1 || true; \
+          tail -n 100 $(BUILD)/crash.log; \
+          grep '^0x' $(BUILD)/crash.log | tail -n 20 | cut -d: -f1 | \
+            $(CROSS_COMPILE)addr2line -f -C -e $<; \
+        fi; exit $status; }
 	$(Q)cat $(BUILD)/smoke.out
 	$(Q)printf '%s\n' 'MicroPython 1.29.0, m68000 big-endian, 32768-byte GC heap' 'Hello from PalmPy!' 'Python arithmetic, exceptions and GC passed' 'Uncaught Python exception crossed the C boundary' '0' '1' '4' 'Editor script passed' > $(BUILD)/expected-prefix.out
 	$(Q)head -n 8 $(BUILD)/smoke.out | diff -u $(BUILD)/expected-prefix.out -

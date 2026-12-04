@@ -56,12 +56,18 @@ int palmpy_smoke_main(void *stack_top) {
     if (palmpy_console_exec(stack_top, 64 * 1024, palmpy_clock_source, 0) ||
         palmpy_console_exec(stack_top, 64 * 1024, "frame(12, 34, 0)", 1)) return 1;
     palmpy_console_end();
+    mp_hal_stdout_tx_strn_cooked("Snake: init VM\n", sizeof("Snake: init VM\n") - 1);
     palmpy_console_init(stack_top, 64 * 1024, gc_heap);
-    if (palmpy_console_exec(stack_top, 64 * 1024, palmpy_snake_source, 0) ||
-        palmpy_console_exec(stack_top, 64 * 1024, "assert next_body([(5,5),(4,5),(3,5)],1,0,(9,9),20,10) == ([(6,5),(5,5),(4,5)],False)", 1) ||
-        palmpy_console_exec(stack_top, 64 * 1024, "assert next_body([(3,3),(3,4),(2,4),(2,3)],-1,0,(8,8),20,10)[0] is not None", 1) ||
-        palmpy_console_exec(stack_top, 64 * 1024, "assert next_body([(5,5),(4,5),(3,5)],1,0,(6,5),20,10) == ([(6,5),(5,5),(4,5),(3,5)],True)", 1) ||
-        palmpy_console_exec(stack_top, 64 * 1024, "frame(0)", 1) ||
+    mp_hal_stdout_tx_strn_cooked("Snake: compile and execute source\n", sizeof("Snake: compile and execute source\n") - 1);
+    if (palmpy_console_exec(stack_top, 64 * 1024, palmpy_snake_source, 0)) return 1;
+    mp_hal_stdout_tx_strn_cooked("Snake: test movement\n", sizeof("Snake: test movement\n") - 1);
+    if (palmpy_console_exec(stack_top, 64 * 1024, "assert next_body([(5,5),(4,5),(3,5)],1,0,(9,9),20,10) == ([(6,5),(5,5),(4,5)],False)", 1)) return 1;
+    mp_hal_stdout_tx_strn_cooked("Snake: test vacating tail\n", sizeof("Snake: test vacating tail\n") - 1);
+    if (palmpy_console_exec(stack_top, 64 * 1024, "assert next_body([(3,3),(3,4),(2,4),(2,3)],-1,0,(8,8),20,10)[0] is not None", 1)) return 1;
+    mp_hal_stdout_tx_strn_cooked("Snake: test growth\n", sizeof("Snake: test growth\n") - 1);
+    if (palmpy_console_exec(stack_top, 64 * 1024, "assert next_body([(5,5),(4,5),(3,5)],1,0,(6,5),20,10) == ([(6,5),(5,5),(4,5),(3,5)],True)", 1)) return 1;
+    mp_hal_stdout_tx_strn_cooked("Snake: draw frame\n", sizeof("Snake: draw frame\n") - 1);
+    if (palmpy_console_exec(stack_top, 64 * 1024, "frame(0)", 1) ||
         palmpy_console_exec(stack_top, 64 * 1024, "frame(1)", 1) ||
         palmpy_console_exec(stack_top, 64 * 1024, "print('Examples passed')", 1)) return 1;
     palmpy_console_end();
