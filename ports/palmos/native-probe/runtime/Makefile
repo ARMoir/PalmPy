@@ -12,12 +12,15 @@ CFLAGS += -ffreestanding -U_FORTIFY_SOURCE -fno-pic -fno-pie -fno-stack-protecto
 LDFLAGS += $(CPU_FLAGS) -static -nostdlib -Wl,--gc-sections,--emit-relocs,-T,../payload.ld
 CSUPEROPT = -Os
 
+include ../../softfloat.mk
+
 PORT_MODULES = extmod/modjson.c extmod/modre.c extmod/modhashlib.c extmod/modrandom.c
-SRC_C = palm_runtime.c $(SMOKE)/arithmetic.c $(SMOKE)/runtime.c $(SMOKE)/modclock.c $(SMOKE)/modcurses.c $(SMOKE)/frozen_examples.c
+SRC_C = palm_runtime.c $(SMOKE)/numeric_libc.c $(SMOKE)/arithmetic.c $(SMOKE)/runtime.c $(SMOKE)/modclock.c $(SMOKE)/modcurses.c $(SMOKE)/frozen_examples.c
 SRC_C += shared/libc/string0.c shared/libc/printf.c $(PORT_MODULES)
 SRC_QSTR += $(PORT_MODULES)
 SRC_QSTR += $(SMOKE)/runtime.c $(SMOKE)/modclock.c $(SMOKE)/modcurses.c
-OBJ = $(PY_CORE_O) $(addprefix $(BUILD)/,$(SRC_C:.c=.o)) $(BUILD)/$(SMOKE)/registers.o
+SRC_C += $(PALM_LIBM)
+OBJ = $(SOFTFLOAT_OBJ) $(PY_CORE_O) $(addprefix $(BUILD)/,$(SRC_C:.c=.o)) $(BUILD)/$(SMOKE)/registers.o
 ELF = $(BUILD)/../runtime.elf
 
 all: $(ELF)
@@ -34,3 +37,4 @@ $(ELF): $(OBJ) ../payload.ld
 	$(Q)$(SIZE) $@
 
 include $(TOP)/py/mkrules.mk
+include ../../softfloat-rules.mk

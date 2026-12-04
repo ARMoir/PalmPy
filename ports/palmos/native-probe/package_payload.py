@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 
-BANK_COUNT = 4
+BANK_COUNT = 6
 BANK_SPAN = 1 << 16
 MAX_RESOURCE = 60 * 1024
 HEADER = struct.Struct(">III")

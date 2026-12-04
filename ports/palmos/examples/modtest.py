@@ -37,3 +37,34 @@ assert [1,2,3][:-1] == [1,2]
 if hasattr(gc, 'mem_free'):
     assert gc.mem_free() > 0
 print('PASS portable_modules')
+
+# Numeric parity with CPython/PY86 (software binary64 on Palm).
+import math, cmath
+assert 3 / 2 == 1.5 and -7.5 / 2.5 == -3.0
+assert 1.5 + 2.25 == 3.75 and 6.5 * 2 == 13.0
+assert math.isclose(math.sqrt(2), 1.4142135623730951)
+assert math.isclose(math.sin(math.pi / 6), 0.5)
+assert math.isclose(math.cos(math.pi), -1.0)
+assert math.isclose(math.exp(1), math.e)
+assert math.isclose(math.log(8, 2), 3.0)
+assert math.isclose(math.atan2(1, 1), math.pi / 4)
+assert math.floor(-1.25) == -2 and math.ceil(1.25) == 2
+assert math.isinf(float('inf')) and math.isnan(float('nan'))
+assert not math.isfinite(float('inf'))
+assert math.isclose(math.erf(1), 0.8427007929497149)
+assert math.isclose(math.gamma(5), 24.0)
+assert math.factorial(30) == 265252859812191058636308480000000
+n = 2 ** 100
+assert (n + 5) % n == 5 and (n * 7) // n == 7
+assert int(str(n)) == n and int(2.0 ** 50) == 2 ** 50
+assert math.isclose(float(n), 2.0 ** 100)
+assert (3 + 4j) * (1 - 2j) == 11 - 2j
+assert abs(3 + 4j) == 5.0
+assert abs(cmath.exp(1j * math.pi) + 1) < 1e-10
+assert json.loads(json.dumps({'value': 1.25, 'n': n})) == {'value': 1.25, 'n': n}
+assert struct.unpack('>d', struct.pack('>d', 1.25)) == (1.25,)
+random.seed(123)
+x = random.random()
+assert 0.0 <= x < 1.0
+assert math.isclose(float(str(1.23456789012345)), 1.23456789012345, rel_tol=1e-13)
+print('PASS numeric_modules')

@@ -46,3 +46,6 @@ The editable command field follows the visible `>>>` prompt. Previous commands a
 
 ### Native clock APIs
 Palm OS clock services provide `datetime.datetime.now()` and `today()`, current-time `time.localtime()`, and whole-second `time.sleep()`. The datetime subset includes a validated constructor and fields. The CPU test uses a deterministic clock fixture.
+
+### Numeric expansion (awaiting CI validation)
+Master now enables software IEEE-754 double precision, math and cmath, arbitrary-precision MPZ integers, complex numbers, floating-point JSON and random. It uses MicroPython's bundled double-precision libm and pinned LLVM 18.1.8 compiler-rt arithmetic sources built with the 68000 target; no system libm or precompiled later-CPU libgcc is linked. Two extra executable banks hold numeric code. The 32 KiB GC heap is unchanged, but total Palm dynamic memory requirements increase. The shared regression covers numeric behavior under CPython and the emulated CPU. Decimal conversion uses MicroPython's approximate formatting mode; full CPython parity is not claimed. Successful CI and real-device testing are required.

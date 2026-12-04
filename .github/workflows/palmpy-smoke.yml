@@ -34,6 +34,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install --no-install-recommends -y gcc-m68k-linux-gnu libc6-dev-m68k-cross
           m68k-linux-gnu-gcc --version
+      - name: Fetch pinned compiler-rt software arithmetic sources
+        run: |
+          bash ports/palmos/fetch-softfloat.sh "$GITHUB_WORKSPACE/ports/palmos/build/llvm-softfloat"
       - name: Fetch the pinned Palm GCC and PilRC
         run: |
           cd "$RUNNER_TEMP"
@@ -96,6 +99,9 @@ jobs:
           sudo apt-get install --no-install-recommends -y gcc-m68k-linux-gnu libc6-dev-m68k-cross qemu-user
           m68k-linux-gnu-gcc --version
           qemu-m68k --version
+      - name: Fetch pinned compiler-rt software arithmetic sources
+        run: |
+          bash ports/palmos/fetch-softfloat.sh "$GITHUB_WORKSPACE/ports/palmos/build/llvm-softfloat"
       - name: Test upstream MicroPython with a 32 KiB GC heap
         run: make -C ports/palmos/m68k-smoke -j2 test
   smoke:

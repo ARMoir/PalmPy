@@ -22,7 +22,7 @@ struct loaded_segment {
     uint8_t *image;
 };
 
-#define MAX_SEGMENTS 4
+#define MAX_SEGMENTS 6
 #define MAX_SEGMENT_BYTES (60UL * 1024UL)
 
 _Static_assert(sizeof(struct payload_header) == 12, "payload header layout differs from packager");

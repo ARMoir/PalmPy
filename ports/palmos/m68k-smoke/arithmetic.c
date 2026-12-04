@@ -26,10 +26,11 @@ static uint32_t divide(uint32_t dividend, uint32_t divisor, uint32_t *remainder)
     uint32_t quotient = 0;
     uint32_t partial = 0;
     for (unsigned int bit = 0; bit < 32; ++bit) {
+        uint32_t carry = partial >> 31;
         partial = (partial << 1) | (dividend >> 31);
         dividend <<= 1;
         quotient <<= 1;
-        if (partial >= divisor) {
+        if (carry || partial >= divisor) {
             partial -= divisor;
             quotient |= 1;
         }

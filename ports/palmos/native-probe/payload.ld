@@ -31,6 +31,27 @@ SECTIONS {
     payload0_data_end = .;
     payload0_memory_end = .;
 
+    /* Capture numeric code before the catch-all core text bank. */
+    .payload4 0x40000 : {
+        *objfloat.o(.text .text.*)
+        *objcomplex.o(.text .text.*)
+        *objint_mpz.o(.text .text.*)
+        *mpz.o(.text .text.*)
+        *modmath.o(.text .text.*)
+        *modcmath.o(.text .text.*)
+        *formatfloat.o(.text .text.*)
+        *parsenum.o(.text .text.*)
+        *binary.o(.text .text.*)
+        *numeric_libc.o(.text .text.*)
+        *softfloat/*.o(.text .text.*)
+    }
+    payload4_data_end = .;
+    payload4_memory_end = .;
+
+    .payload5 0x50000 : { *libm_dbl/*.o(.text .text.*) }
+    payload5_data_end = .;
+    payload5_memory_end = .;
+
     .payload1 0x10000 : { *(.text .text.*) }
     payload1_data_end = .;
     payload1_memory_end = .;

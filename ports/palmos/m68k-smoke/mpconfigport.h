@@ -27,8 +27,21 @@
 #define MICROPY_PY_BUILTINS_DIR (1)
 extern const char palmpy_help_text[];
 
-/* Portable subset of the PY86 standard library. Keep the small-int,
- * integer-only runtime and 32 KiB heap until soft-float/MPZ are validated. */
+/* PY86-compatible numerics, with software IEEE-754 binary64 on the 68000.
+ * 16-bit MPZ digits use the CPU's efficient word multiplication.
+ * Approximate decimal formatting avoids an extended-precision FP dependency. */
+#define MICROPY_LONGINT_IMPL (MICROPY_LONGINT_IMPL_MPZ)
+#define MPZ_DIG_SIZE (16)
+#define MICROPY_FLOAT_IMPL (MICROPY_FLOAT_IMPL_DOUBLE)
+#define MICROPY_FLOAT_FORMAT_IMPL (MICROPY_FLOAT_FORMAT_IMPL_APPROX)
+#define MICROPY_PY_BUILTINS_COMPLEX (1)
+#define MICROPY_PY_MATH (1)
+#define MICROPY_PY_MATH_CONSTANTS (1)
+#define MICROPY_PY_MATH_SPECIAL_FUNCTIONS (1)
+#define MICROPY_PY_MATH_FACTORIAL (1)
+#define MICROPY_PY_MATH_ISCLOSE (1)
+#define MICROPY_PY_CMATH (1)
+/* Portable standard library. Keep the existing 32 KiB GC heap. */
 #define MICROPY_PY_JSON (1)
 #define MICROPY_PY_IO (1)
 #define MICROPY_PY_ERRNO (1)

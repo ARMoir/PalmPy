@@ -10,11 +10,14 @@ CFLAGS += -ffreestanding -U_FORTIFY_SOURCE -fno-pie -fno-stack-protector -fdata-
 LDFLAGS += $(CPU_FLAGS) -static -nostdlib -Wl,--gc-sections
 CSUPEROPT = -Os
 
+include ../softfloat.mk
+
 PORT_MODULES = extmod/modjson.c extmod/modre.c extmod/modhashlib.c extmod/modrandom.c
-SRC_C = arithmetic.c linux.c runtime.c modclock.c modcurses.c frozen_examples.c shared/libc/string0.c shared/libc/printf.c $(PORT_MODULES)
+SRC_C = numeric_libc.c arithmetic.c linux.c runtime.c modclock.c modcurses.c frozen_examples.c shared/libc/string0.c shared/libc/printf.c $(PORT_MODULES)
 SRC_QSTR += $(PORT_MODULES)
 SRC_QSTR += runtime.c modclock.c modcurses.c
-OBJ = $(PY_CORE_O) $(addprefix $(BUILD)/,$(SRC_C:.c=.o)) $(BUILD)/registers.o $(BUILD)/start.o
+SRC_C += $(PALM_LIBM)
+OBJ = $(SOFTFLOAT_OBJ) $(PY_CORE_O) $(addprefix $(BUILD)/,$(SRC_C:.c=.o)) $(BUILD)/registers.o $(BUILD)/start.o
 ELF = $(BUILD)/palmpy-m68000.elf
 
 all: $(ELF)
@@ -61,6 +64,8 @@ test: $(ELF)
 	$(Q)grep -Fx 'PASS hashlib' $(BUILD)/smoke.out
 	$(Q)grep -Fx 'PASS random' $(BUILD)/smoke.out
 	$(Q)grep -Fx 'PASS portable_modules' $(BUILD)/smoke.out
+	$(Q)grep -Fx 'PASS numeric_modules' $(BUILD)/smoke.out
 	$(Q)tail -n 1 $(BUILD)/smoke.out | grep -Fx 'PASS native_clock'
 
 include $(TOP)/py/mkrules.mk
+include ../softfloat-rules.mk
