@@ -72,3 +72,5 @@ No success on these gates is assumed before actual compilation and runtime tests
 ## Experimental native editor
 
 Build with `make -C ports/palmos editor PALMDEV=/path/to/palmdev_V3 PILRC=/path/to/pilrc`. Install `build/native-probe/editor/PalmPyEditor.prc` alongside the existing smoke app. Use the native field/Graffiti, Run, Clear, Output, Done and scroll buttons. Each Run uses a fresh 32 KiB interpreter heap; the source is not persisted. The output window retains at most 1023 bytes and indicates truncation. The application cannot interrupt a running script yet: use only short terminating code. GUI behavior requires emulator and physical TRGpro verification.
+
+The Load browser uses the native Memo Pad DATA/memo database in read-only mode, scans public records marked with a first line `# filename.py`, and reopens the selected record by unique ID. View Code supports up to 8192 bytes, including the full bundled examples; Edit copies ordinary memo scripts into the existing 1024-byte editor only. Built-in programs run using their native cooperative frame runner. Memo programs use ordinary file-input execution. No records are modified. Device verification pending.

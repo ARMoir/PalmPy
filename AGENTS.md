@@ -30,3 +30,5 @@ Reference projects (review licenses and cite copied code): https://github.com/yu
 
 - Keep the native runtime smoke PRC and its exact-output regression while developing the separate PalmPyEditor application. The first editor is a fresh-VM script runner, not a stateful REPL; source/output buffers are bounded. GUI hardware validation and an interrupt mechanism are required before general-purpose use.
 - The rolling release job publishes only after all build and regression jobs pass. Preserve the original hardware smoke baseline and never delete manually named releases. CI artifacts use short retention.
+
+- Physical TRGpro validation: console execution, help, persistent imports, list comprehensions, GC (31808 -> 30720 -> 31776 bytes free), Clock and Snake rendering observed; Snake works but is slow. Preserve this baseline. Load browser uses read-only public marked Memo Pad records, bounded input, explicit Run/View Code; no automatic execution or memo write-back. New forms and database access need hardware verification.

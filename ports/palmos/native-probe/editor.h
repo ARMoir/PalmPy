@@ -8,8 +8,7 @@
 #define EDIT_UP 2006
 #define EDIT_DOWN 2007
 #define EDIT_CONSOLE 2008
-#define EDIT_CLOCK 2009
-#define EDIT_SNAKE 2010
+#define EDIT_LOAD 2009
 #define OUTPUT_FORM 2100
 #define OUTPUT_FIELD 2101
 #define OUTPUT_DONE 2102
@@ -55,6 +54,29 @@ static void show_output(const char *text) {
 
 #include "console.h"
 #include "examples_ui.h"
+
+static void run_source_output(const char *source, char *output) {
+    struct palmpy_run_context context;
+    context.source = source;
+    context.text = output;
+    context.capacity = OUTPUT_MAX;
+    context.length = 0;
+    context.truncated = 0;
+    context.mode = 0;
+    output[0] = '\0';
+    Boolean passed = run_image(output_callback, &context);
+    if (context.truncated) {
+        const char *notice = "\n[output truncated]";
+        UInt16 n = StrLen(notice);
+        MemMove(output + OUTPUT_MAX - 1 - n, notice, n);
+        output[OUTPUT_MAX - 1] = '\0';
+    } else if (context.length == 0) {
+        StrCopy(output, passed ? "(no output)" : "Interpreter startup failed");
+    }
+    show_output(output);
+}
+
+#include "library.h"
 static void palmpy_editor(void) {
     char *output = MemPtrNew(OUTPUT_MAX);
     if (output == NULL) {
@@ -100,8 +122,8 @@ static void palmpy_editor(void) {
                 if (!palmpy_console(form)) break;
                 continue;
             }
-            if (id == EDIT_CLOCK || id == EDIT_SNAKE) {
-                if (!palmpy_example(form, id == EDIT_CLOCK)) break;
+            if (id == EDIT_LOAD) {
+                if (!palmpy_library(form, field, output)) break;
                 continue;
             }
             if (id == EDIT_OUTPUT) {
@@ -119,25 +141,8 @@ static void palmpy_editor(void) {
                     MemMove(source, FldGetTextPtr(field), length);
                 }
                 source[length] = '\0';
-                struct palmpy_run_context context;
-                context.source = source;
-                context.text = output;
-                context.capacity = OUTPUT_MAX;
-                context.length = 0;
-                context.truncated = 0;
-                context.mode = 0;
-                output[0] = '\0';
-                Boolean passed = run_image(output_callback, &context);
+                run_source_output(source, output);
                 MemPtrFree(source);
-                if (context.truncated) {
-                    const char *notice = "\n[output truncated]";
-                    UInt16 n = StrLen(notice);
-                    MemMove(output + OUTPUT_MAX - 1 - n, notice, n);
-                    output[OUTPUT_MAX - 1] = '\0';
-                } else if (context.length == 0) {
-                    StrCopy(output, passed ? "(no output)" : "Interpreter startup failed");
-                }
-                show_output(output);
                 continue;
             }
         }
