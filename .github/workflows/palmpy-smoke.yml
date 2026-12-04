@@ -123,7 +123,8 @@ jobs:
           path: ports/palmos/build/PalmPySmoke.prc
           retention-days: 7
           if-no-files-found: error
-  release:
+  tagged-smoke-release:
+    name: Publish optional tagged smoke prerelease
     if: startsWith(github.ref, 'refs/tags/palmpy-smoke-v')
     needs: smoke
     runs-on: ubuntu-24.04
@@ -142,7 +143,7 @@ jobs:
             --verify-tag --prerelease --title "PalmPy native smoke $GITHUB_REF_NAME" \
             --notes "Native C smoke application only; no Python runtime. Hardware validation not yet recorded."
   rolling-release:
-    name: Publish latest PalmPy build
+    name: Publish GitHub Release (latest)
     if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
     needs: [native, m68000, smoke, cpython]
     runs-on: ubuntu-24.04
@@ -189,12 +190,14 @@ jobs:
           test -f publish/PalmPySmoke.prc
           (cd publish && sha256sum *.prc > SHA256SUMS.txt)
           gh release create "$tag" publish/*.prc publish/SHA256SUMS.txt --target "$GITHUB_SHA" \
-            --prerelease --title "PalmPy build ${GITHUB_RUN_NUMBER}" \
-            --notes "Rolling development build. PalmPy.prc is the runtime smoke test. PalmPyEditor.prc is the experimental editor; GUI hardware testing is pending."
+            --latest --title "PalmPy build ${GITHUB_RUN_NUMBER}" \
+            --notes "Automated build from master after all CI checks passed. PalmPyEditor.prc is the main application; PalmPy.prc is the runtime smoke test. Hardware validation of this particular build is pending."
           # Confirm all assets are present and downloadable before pruning.
           mkdir -p verify-release
           gh release download "$tag" --dir verify-release
           (cd verify-release && sha256sum -c SHA256SUMS.txt)
+          # Confirm this is a published full release, not a draft or prerelease.
+          gh release view "$tag" --json isDraft,isPrerelease --jq 'if (.isDraft or .isPrerelease) then error("Expected a published full release") else "Published full release verified" end'
           # Never remove the hardware baseline or manually named releases.
           old_tags=$(gh release list --limit 100 --json tagName --jq '.[].tagName')
           while IFS= read -r old; do
