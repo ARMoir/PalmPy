@@ -13,7 +13,7 @@
 static UInt32 session_call(probe_entry_t entry, UInt32 mode, const char *source, char *output) {
     struct palmpy_run_context ctx;
     ctx.source = source; ctx.text = output; ctx.capacity = OUTPUT_MAX;
-    ctx.length = 0; ctx.truncated = 0; ctx.mode = mode;
+    ctx.length = 0; ctx.truncated = 0; ctx.mode = mode; ctx.host_call = host_call;
     output[0] = '\0';
     UInt32 status = call_status(entry, output_callback, &ctx);
     if (ctx.truncated) {

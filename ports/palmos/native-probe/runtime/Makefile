@@ -13,9 +13,9 @@ LDFLAGS += $(CPU_FLAGS) -static -nostdlib -Wl,--gc-sections,--emit-relocs,-T,../
 CSUPEROPT = -Os
 
 PORT_MODULES = extmod/modjson.c extmod/modre.c extmod/modhashlib.c extmod/modrandom.c
-SRC_C = palm_runtime.c $(SMOKE)/arithmetic.c $(SMOKE)/runtime.c shared/libc/string0.c shared/libc/printf.c $(PORT_MODULES)
+SRC_C = palm_runtime.c $(SMOKE)/arithmetic.c $(SMOKE)/runtime.c $(SMOKE)/modclock.c shared/libc/string0.c shared/libc/printf.c $(PORT_MODULES)
 SRC_QSTR += $(PORT_MODULES)
-SRC_QSTR += $(SMOKE)/runtime.c
+SRC_QSTR += $(SMOKE)/runtime.c $(SMOKE)/modclock.c
 OBJ = $(PY_CORE_O) $(addprefix $(BUILD)/,$(SRC_C:.c=.o)) $(BUILD)/$(SMOKE)/registers.o
 ELF = $(BUILD)/../runtime.elf
 

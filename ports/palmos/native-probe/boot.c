@@ -32,6 +32,28 @@ _Static_assert(sizeof(struct payload_segment) == 8, "segment layout differs from
 
 uint32_t palmpy_call_payload(probe_entry_t entry, probe_callback_t callback, void *context, void *stack_top);
 
+/* Callable from the 32-bit payload; Palm OS traps stay in the SDK ABI. */
+static uint32_t host_call(uint32_t operation, uint32_t *args) {
+    if (operation == PALMPY_HOST_LOCALTIME) {
+        DateTimeType dt;
+        TimSecondsToDateTime(TimGetSeconds(), &dt);
+        args[0] = dt.year; args[1] = dt.month; args[2] = dt.day;
+        args[3] = dt.hour; args[4] = dt.minute; args[5] = dt.second;
+        args[6] = (dt.weekDay + 6) % 7; /* Python: Monday=0 */
+        return 0;
+    }
+    if (operation == PALMPY_HOST_SLEEP) {
+        uint32_t seconds = args[0];
+        while (seconds) {
+            /* Avoid a 32-bit multiply helper in the freestanding SDK ABI. */
+            SysTaskDelay((Int32)SysTicksPerSecond());
+            --seconds;
+        }
+        return 0;
+    }
+    return 1;
+}
+
 static uint32_t output_callback(void *context, const uint8_t *bytes, uint32_t length) {
     struct palmpy_run_context *output = context;
     uint32_t available = output->capacity - output->length - 1;
@@ -223,6 +245,7 @@ UInt32 __attribute__((section(".start"))) palmpy_start(void) {
         output.length = 0;
         output.truncated = 0;
         output.mode = 0;
+        output.host_call = host_call;
         text[0] = '\0';
         Boolean passed = run_image(output_callback, &output);
         FrmCustomAlert(passed ? 1000 : 1001, text, "", "");

@@ -1,7 +1,7 @@
 name: PalmPy
 on:
   push:
-    branches: ['master', 'palmpy/**']
+    branches: ['master']
     paths:
       - 'ports/palmos/**'
       - 'py/**'
@@ -232,3 +232,21 @@ jobs:
             gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/$upstream"
             echo "Removed inherited tag $upstream"
           done < ports/palmos/upstream-tags.tsv
+          # The owner requested one master branch. The consolidation commit
+          # retains these exact tips as parents; delete only if still unchanged.
+          for item in 'palmpy/native-clock 513b5dd51246a93d0e7d16c66cf49f7c834abda9' 'upstream/master cb9c46b274a3eb114c114f55e23d859885c8f68b'; do
+            read -r branch expected <<< "$item"
+            if live=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$branch" --jq '.object.sha' 2>/dev/null); then
+              if [[ "$live" != "$expected" ]]; then
+                echo "::warning::Preserving changed branch $branch"
+                continue
+              fi
+              status=$(gh api "repos/$GITHUB_REPOSITORY/compare/$expected...$GITHUB_SHA" --jq '.status')
+              if [[ "$status" != ahead && "$status" != identical ]]; then
+                echo "::warning::Preserving branch not in master ancestry: $branch"
+                continue
+              fi
+              gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$branch"
+              echo "Removed consolidated branch $branch"
+            fi
+          done

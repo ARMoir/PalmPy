@@ -22,6 +22,7 @@ SECTIONS {
         *objnamedtuple.o(.text .text.*)
         *modcollections.o(.text .text.*)
         *modio.o(.text .text.*)
+        *modclock.o(.text .text.*)
     }
     payload0_data_end = .;
     payload0_memory_end = .;

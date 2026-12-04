@@ -14,7 +14,7 @@ See the [Palm port build and verification notes](ports/palmos/README.md) and [de
 
 ## Development
 
-Master runs dedicated PalmPy CI. The upstream development tip is retained as upstream/master; historical tag identities are archived in ports/palmos/upstream-tags.tsv. All public rolling releases contain only PalmPy.prc, with its SHA-256 in the release notes. Failed builds preserve the previous release.
+Master runs dedicated PalmPy CI. The upstream development tip is retained in master history as a merge parent (cb9c46b274a3eb114c114f55e23d859885c8f68b), without importing its newer source tree; historical tag identities are archived in ports/palmos/upstream-tags.tsv. All public rolling releases contain only PalmPy.prc, with its SHA-256 in the release notes. Failed builds preserve the previous release.
 
 ## License and references
 
@@ -41,3 +41,6 @@ CPython is the behavioral reference for portable applications. The shared module
 
 ### Console-first interface
 PalmPy.prc opens the interactive console directly (same creator as the former PalmPyEditor.prc). The old standalone editor/output workflow is retired. The editable command field follows the visible >>> prompt; previous commands and output are rendered as a separate read-only transcript with a 4 KiB rolling buffer. Load lists bundled examples and marked Memo Pad programs with Run and View Code. Ordinary memo scripts execute in the current console session and show output inline. The cooperative bundled examples still use their native runner and reset the Python session on return to avoid allocating two runtimes at once. This UI change requires real-device validation.
+
+### Native clock APIs
+The native-clock work is integrated into the console-first application: `datetime.datetime.now()` / `today()`, basic validated datetime constructor and fields, `time.localtime()` for the current local time, and `time.sleep()` for whole seconds. These use Palm OS clock services; emulator tests use a deterministic fixture. This is a subset, not full CPython datetime/time parity; explicit timestamps, fractional sleep, and time.time() remain unsupported. Native build and device testing pending.

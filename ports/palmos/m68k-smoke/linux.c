@@ -3,6 +3,7 @@
 #include "py/gc.h"
 #include "py/mphal.h"
 #include "smoke.h"
+#include "../native-probe/payload.h"
 #include "module_tests.h"
 #include "../native-probe/examples_source.h"
 
@@ -25,6 +26,17 @@ void mp_hal_stdout_tx_strn_cooked(const char *str, size_t len) {
 void palmpy_smoke_fatal(const char *reason) {
     mp_hal_stdout_tx_strn_cooked(reason, strlen(reason));
     palmpy_linux_exit(3);
+}
+
+/* Deterministic host model for testing the shared clock API. */
+uint32_t palmpy_host_clock(uint32_t op, uint32_t *args) {
+    if (op == PALMPY_HOST_LOCALTIME) {
+        const uint32_t values[] = {2024, 2, 29, 12, 34, 56, 3};
+        memcpy(args, values, sizeof(values));
+        return 0;
+    }
+    if (op == PALMPY_HOST_SLEEP) return args[0] == 0 ? 0 : 1;
+    return 1;
 }
 
 int palmpy_smoke_main(void *stack_top) {
@@ -77,5 +89,15 @@ int palmpy_smoke_main(void *stack_top) {
         palmpy_console_exec(stack_top, 64 * 1024, "print('Examples passed')", 1)) return 1;
     palmpy_console_end();
     if (palmpy_run_source(stack_top, 64 * 1024, gc_heap, module_tests)) return 1;
+    if (palmpy_run_source(stack_top, 64 * 1024, gc_heap,
+        "import time, datetime\n"
+        "assert time.localtime() == (2024,2,29,12,34,56,3,60,-1)\n"
+        "d = datetime.datetime.now()\n"
+        "assert (d.year,d.month,d.day,d.hour,d.minute,d.second) == (2024,2,29,12,34,56)\n"
+        "assert datetime.datetime(2000,2,29).day == 29\n"
+        "try:\n    datetime.datetime(1900,2,29)\nexcept ValueError:\n    pass\nelse:\n    assert False\n"
+        "time.sleep(0)\n"
+        "try:\n    time.sleep(-1)\nexcept ValueError:\n    pass\nelse:\n    assert False\n"
+        "print('PASS native_clock')\n")) return 1;
     return 0;
 }
