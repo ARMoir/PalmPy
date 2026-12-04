@@ -23,7 +23,7 @@ Early development; no Python runtime yet. The native C smoke PRC compiled and pa
 
 See [port build instructions](ports/palmos/README.md) and [development constraints](AGENTS.md). Classic PRC-Tools builds the initial smoke application; the interpreter will require a verified modern Palm-compatible compiler, ABI, stack and GC implementation.
 
-`master` is the PalmPy development line. The imported upstream development tip is preserved at `upstream/master`; upstream release tags and original branches remain available. The original upstream README is preserved as [README.upstream.md](README.upstream.md). Inactive upstream CI definitions live in `.github/upstream-workflows/`. Only PalmPy CI runs from the active workflow directory. A deliberate tag matching `palmpy-smoke-v*` publishes a smoke-only prerelease after CI succeeds; no runtime release is implied.
+`master` is the PalmPy development line. The imported upstream development tip is preserved at `upstream/master`; upstream release tags and Git history remain available. The original upstream README is preserved as [README.upstream.md](README.upstream.md). Unrelated upstream CI definitions were removed from master (recoverable from Git history). Only PalmPy CI runs from the active workflow directory. The imported daily Dependabot version-update configuration was removed to avoid unnecessary CI churn. A deliberate tag matching `palmpy-smoke-v*` publishes a smoke-only prerelease after CI succeeds; no runtime release is implied.
 
 ## Roadmap
 
