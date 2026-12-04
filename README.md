@@ -6,7 +6,7 @@ PalmPy targets classic 68K Palm OS with MicroPython v1.29.0. The first target is
 
 ## Palm OS builds
 
-**PalmPy.prc** is the native Python smoke app. On launch it runs a built-in script with a 32 KiB GC heap and shows the result in a Palm alert. It printed `Hello from PalmPy!` and passed the arithmetic, exception, and garbage collection checks in CloudpilotEmu on a Palm m105 running Palm OS 3.5.1. A separate emulated Palm V session showed the startup-failure alert. Physical TRGpro validation is pending. [PalmPy workflow and build artifacts](https://github.com/ARMoir/PalmPy/actions/workflows/palmpy-smoke.yml).
+**PalmPy.prc** is the native Python smoke app. On launch it runs a built-in script with a 32 KiB GC heap and shows the result in a Palm alert. It printed `Hello from PalmPy!` and passed the arithmetic, exception, and garbage collection checks in CloudpilotEmu on a Palm m105 running Palm OS 3.5.1. A separate emulated Palm V session showed the startup-failure alert. Physical TRGpro 8022A hardware validation passed on December 4, 2026: the full Python smoke output was displayed and tapping OK returned to the launcher. The exact ROM version and repeated-launch behavior remain unrecorded. [PalmPy workflow and build artifacts](https://github.com/ARMoir/PalmPy/actions/workflows/palmpy-smoke.yml).
 
 **PalmPySmoke.prc** is the classic native C smoke app. It attempts to allocate and free 32 KiB of Palm OS dynamic memory and displays the result in an alert. CI compiled the app and verified its resources. ROM and TRGpro validation are pending. [Download the smoke build](https://github.com/ARMoir/PalmPy/actions/runs/47386795361/artifacts/15866853038) · [CI run](https://github.com/ARMoir/PalmPy/actions/runs/47386795361).
 
