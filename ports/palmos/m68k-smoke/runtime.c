@@ -16,6 +16,19 @@ _Static_assert(_Alignof(mp_obj_t) == 4, "MicroPython object words must be aligne
 _Static_assert(MICROPY_VERSION_MAJOR == 1 && MICROPY_VERSION_MINOR == 29 && MICROPY_VERSION_MICRO == 0
     && MICROPY_VERSION_PRERELEASE == 0, "MicroPython v1.29.0 required");
 
+const char palmpy_help_text[] =
+    "PalmPy: Python 3 for Palm OS\n"
+    "MicroPython 1.29.0, 68000\n"
+    "help() - this guide\n"
+    "help(obj) - object details\n"
+    "help('modules') - modules\n"
+    "dir(obj) - object names\n"
+    "Exec runs input; Reset clears the session.\n"
+    "exit() or quit() closes the console.\n"
+    "Enter a complete block before Exec.\n"
+    "Use Graffiti or the Palm keyboard.\n"
+    "Running code cannot yet be interrupted.\n";
+
 void palmpy_scan_gc_roots(void **registers) {
     // The register snapshot and active stack are contiguous and word-aligned.
     uintptr_t top = (uintptr_t)MP_STATE_THREAD(stack_top);

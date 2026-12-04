@@ -46,6 +46,10 @@ int palmpy_smoke_main(void *stack_top) {
         palmpy_console_exec(stack_top, 64 * 1024, "x + 2", 1) ||
         !palmpy_console_exec(stack_top, 64 * 1024, "raise ValueError('Console error')", 1) ||
         palmpy_console_exec(stack_top, 64 * 1024, "x + 3", 1) ||
+        palmpy_console_exec(stack_top, 64 * 1024, "help()", 1) ||
+        palmpy_console_exec(stack_top, 64 * 1024, "help('modules')", 1) ||
+        palmpy_console_exec(stack_top, 64 * 1024, "help(42)", 1) ||
+        palmpy_console_exec(stack_top, 64 * 1024, "assert 'append' in dir([])", 1) ||
         palmpy_console_exec(stack_top, 64 * 1024, "import gc; gc.collect()", 1)) return 1;
     palmpy_console_end();
     palmpy_console_init(stack_top, 64 * 1024, gc_heap);

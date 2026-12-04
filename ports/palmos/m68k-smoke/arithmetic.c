@@ -7,10 +7,15 @@
 // without depending on a libgcc compiled for a later CPU.
 
 uint32_t __mulsi3(uint32_t left, uint32_t right) {
-    // Use the 68000's 16-bit multiply for the low 32 bits of the product.
-    uint32_t low = (uint32_t)(uint16_t)left * (uint16_t)right;
-    uint32_t high = (left >> 16) * (uint16_t)right + (right >> 16) * (uint16_t)left;
-    return low + (high << 16);
+    // Explicit word operations: never let GCC lower a multiply inside
+    // the multiply helper into a recursive call to itself.
+    uint32_t low = (uint16_t)left;
+    uint32_t hi_left = left >> 16;
+    uint32_t hi_right = right >> 16;
+    __asm__("mulu.w %1,%0" : "+d"(low) : "d"((uint16_t)right));
+    __asm__("mulu.w %1,%0" : "+d"(hi_left) : "d"((uint16_t)right));
+    __asm__("mulu.w %1,%0" : "+d"(hi_right) : "d"((uint16_t)left));
+    return low + ((hi_left + hi_right) << 16);
 }
 
 static uint32_t divide(uint32_t dividend, uint32_t divisor, uint32_t *remainder) {

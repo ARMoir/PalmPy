@@ -7,6 +7,7 @@
 #define CONSOLE_DONE 2205
 #define CONSOLE_UP 2206
 #define CONSOLE_DOWN 2207
+#define CONSOLE_HELP 2208
 #define CONSOLE_CAP 2048
 #define COMMAND_CAP 512
 static UInt32 session_call(probe_entry_t entry, UInt32 mode, const char *source, char *output) {
@@ -38,6 +39,10 @@ static void redraw_log(FieldPtr field, char *log) {
     for (UInt16 i = 0; i < CONSOLE_CAP && FldScrollable(field, winDown); ++i)
         FldScrollField(field, 1, winDown);
 }
+static void console_banner(char *log) {
+    log[0] = '\0';
+    log_append(log, "PalmPy (MicroPython 1.29.0)\nPython 3 for Palm OS\nType help() for help,\nexit() to quit.\n>>> ");
+}
 static Boolean palmpy_console(FormPtr parent) {
     char *log = MemPtrNew(CONSOLE_CAP), *output = MemPtrNew(OUTPUT_MAX);
     char *source = MemPtrNew(COMMAND_CAP + 1);
@@ -50,7 +55,7 @@ static Boolean palmpy_console(FormPtr parent) {
         session_call(entry, PALMPY_CONSOLE_INIT, NULL, output)) {
         FrmAlert(1001); goto cleanup;
     }
-    ready = true; log[0] = '\0'; log_append(log, "MicroPython 1.29.0\n>>> ");
+    ready = true; console_banner(log);
     FrmSetActiveForm(form);
     FieldPtr history = field_at(form, CONSOLE_LOG), input = field_at(form, CONSOLE_INPUT);
     FldSetTextPtr(history, log); FrmDrawForm(form); shown = true;
@@ -73,14 +78,23 @@ static Boolean palmpy_console(FormPtr parent) {
                 if (!open_image(loaded, &entry) || session_call(entry, PALMPY_CONSOLE_INIT, NULL, output)) {
                     FrmAlert(1001); break;
                 }
-                ready = true; log[0] = '\0'; log_append(log, "Session reset\n>>> ");
+                ready = true; console_banner(log);
                 FldDelete(input, 0, FldGetTextLength(input)); redraw_log(history, log); continue;
+            }
+            if (id == CONSOLE_HELP) {
+                log_append(log, "help()\n");
+                UInt32 result = session_call(entry, PALMPY_CONSOLE_EXEC, "help()", output);
+                log_append(log, output);
+                if (result == 1) { ready = false; FrmAlert(1001); break; }
+                log_append(log, ">>> "); redraw_log(history, log);
+                FrmSetFocus(form, FrmGetObjectIndex(form, CONSOLE_INPUT)); continue;
             }
             if (id == CONSOLE_EXEC) {
                 UInt16 n = FldGetTextLength(input);
                 if (!n) continue;
                 if (n > COMMAND_CAP) n = COMMAND_CAP;
                 MemMove(source, FldGetTextPtr(input), n); source[n] = '\0';
+                if (StrCompare(source, "exit()") == 0 || StrCompare(source, "quit()") == 0) break;
                 log_append(log, source); log_append(log, "\n");
                 UInt32 result = session_call(entry, PALMPY_CONSOLE_EXEC, source, output);
                 log_append(log, output); FldDelete(input, 0, FldGetTextLength(input));

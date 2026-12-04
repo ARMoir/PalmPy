@@ -15,6 +15,12 @@
 #define MICROPY_PY_SYS_MODULES (0)
 #define MICROPY_PY_SYS_PATH (0)
 #define MICROPY_STACK_CHECK (1)
+#define MICROPY_PY_BUILTINS_HELP (1)
+#define MICROPY_PY_BUILTINS_HELP_MODULES (1)
+#define MICROPY_PY_BUILTINS_HELP_NUM_COLUMNS (1)
+#define MICROPY_PY_BUILTINS_HELP_TEXT palmpy_help_text
+#define MICROPY_PY_BUILTINS_DIR (1)
+extern const char palmpy_help_text[];
 
 typedef long mp_off_t;
 

@@ -40,6 +40,9 @@ test: $(ELF)
 	$(Q)grep -Fx 'Editor recovered' $(BUILD)/smoke.out
 	$(Q)grep -Fx '42' $(BUILD)/smoke.out
 	$(Q)grep -Fx '43' $(BUILD)/smoke.out
+	$(Q)grep -Fx 'PalmPy: Python 3 for Palm OS' $(BUILD)/smoke.out
+	$(Q)grep -Fx 'object 42 is of type int' $(BUILD)/smoke.out
+	$(Q)grep -Fx 'gc' $(BUILD)/smoke.out
 	$(Q)grep -Fx 'ValueError: Console error' $(BUILD)/smoke.out
 	$(Q)grep -F 'NameError:' $(BUILD)/smoke.out
 	$(Q)grep -Fx 'Console reset passed' $(BUILD)/smoke.out
