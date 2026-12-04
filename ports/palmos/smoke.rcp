@@ -1,0 +1,13 @@
+ALERT ID 1000 INFORMATION
+BEGIN
+    TITLE "PalmPy smoke"
+    MESSAGE "Native Palm OS C code ran. 32 KB heap allocated and freed. Python is not included yet."
+    BUTTONS "OK"
+END
+
+ALERT ID 1001 ERROR
+BEGIN
+    TITLE "PalmPy smoke"
+    MESSAGE "Native C code ran, but 32 KB heap allocation failed. Python is not included yet."
+    BUTTONS "OK"
+END
