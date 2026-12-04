@@ -190,6 +190,7 @@ static Boolean open_image(struct loaded_segment *loaded, probe_entry_t *entry) {
     return passed;
 }
 
+#ifndef PALMPY_EDITOR
 static Boolean run_image(probe_callback_t callback, void *context) {
     struct loaded_segment loaded[MAX_SEGMENTS];
     MemSet(loaded, sizeof(loaded), 0);
@@ -198,6 +199,7 @@ static Boolean run_image(probe_callback_t callback, void *context) {
     free_segments(loaded);
     return passed;
 }
+#endif
 #ifdef PALMPY_EDITOR
 #include "editor.h"
 #endif

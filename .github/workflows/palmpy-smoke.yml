@@ -22,7 +22,7 @@ permissions:
   contents: read
 concurrency:
   group: palmpy-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   native:
     name: Palm OS Python and ABI PRCs
@@ -160,7 +160,7 @@ jobs:
         with:
           name: PalmPy-native-smoke
           path: dist/classic
-      - name: Publish verified artifacts and prune old rolling releases
+      - name: Stage and verify replacement release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -189,19 +189,47 @@ jobs:
           test -f publish/PalmPyAbi.prc
           test -f publish/PalmPySmoke.prc
           (cd publish && sha256sum *.prc > SHA256SUMS.txt)
+          # Keep the currently published release available until every candidate
+          # asset has been downloaded from GitHub and checked against CI output.
           gh release create "$tag" publish/*.prc publish/SHA256SUMS.txt --target "$GITHUB_SHA" \
-            --latest --title "PalmPy build ${GITHUB_RUN_NUMBER}" \
+            --draft --latest=false --title "PalmPy build ${GITHUB_RUN_NUMBER}" \
             --notes "Automated build from master after all CI checks passed. PalmPyEditor.prc is the main application; PalmPy.prc is the runtime smoke test. Hardware validation of this particular build is pending."
-          # Confirm all assets are present and downloadable before pruning.
+          release_id=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name == \"$tag\" and .draft == true) | .id")
+          [[ "$release_id" =~ ^[0-9]+$ ]]
           mkdir -p verify-release
-          gh release download "$tag" --dir verify-release
+          for file in PalmPy.prc PalmPyEditor.prc PalmPyAbi.prc PalmPySmoke.prc SHA256SUMS.txt; do
+            asset_id=$(gh api "repos/$GITHUB_REPOSITORY/releases/$release_id" --jq ".assets[] | select(.name == \"$file\" and .state == \"uploaded\") | .id")
+            [[ "$asset_id" =~ ^[0-9]+$ ]]
+            gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$asset_id" > "verify-release/$file"
+          done
+          cmp publish/SHA256SUMS.txt verify-release/SHA256SUMS.txt
           (cd verify-release && sha256sum -c SHA256SUMS.txt)
-          # Confirm this is a published full release, not a draft or prerelease.
+          # Only now promote the complete draft. The previous release is untouched.
+          gh release edit "$tag" --draft=false --latest
           gh release view "$tag" --json isDraft,isPrerelease --jq 'if (.isDraft or .isPrerelease) then error("Expected a published full release") else "Published full release verified" end'
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '.tag_name')
+          test "$latest" = "$tag"
+          # Verify the public release download route before allowing any cleanup.
+          mkdir -p public-release
+          gh release download "$tag" --dir public-release
+          cmp publish/SHA256SUMS.txt public-release/SHA256SUMS.txt
+          (cd public-release && sha256sum -c SHA256SUMS.txt)
+      - name: Prune old releases only after replacement verification
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="palmpy-build-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '.tag_name')
+          test "$latest" = "$tag"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '.assets | length')" -eq 5
           # Never remove the hardware baseline or manually named releases.
           old_tags=$(gh release list --limit 100 --json tagName --jq '.[].tagName')
           while IFS= read -r old; do
             if [[ "$old" =~ ^palmpy-build-[0-9]+(-[0-9]+)?$ && "$old" != "$tag" ]]; then
+              # Recheck before each destructive operation. Never delete latest.
+              test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '.tag_name')" = "$tag"
               gh release delete "$old" --cleanup-tag --yes
             fi
           done <<< "$old_tags"
