@@ -51,3 +51,6 @@ The first expansion enables the upstream integer-compatible `json`, `errno`, `re
 
 ### Shared application compatibility
 CPython is the behavioral reference for portable applications. The shared module regression now runs in CPython as well as the 68000 emulator, and publishing requires both tests. PalmPy's `open()` currently raises `NotImplementedError` because no filesystem backend exists. Native time/datetime and curses are the next targets; unchanged PythonClock and Snake across CPython, PY86 and PalmPy are acceptance goals, not yet completed.
+
+### Console-first interface
+PalmPyEditor.prc now opens the interactive console directly (same Palm application creator and filename). The old standalone editor/output workflow is retired. The editable command field follows the visible >>> prompt; previous commands and output are rendered as a separate read-only transcript with a 4 KiB rolling buffer. Load lists bundled examples and marked Memo Pad programs with Run and View Code. Ordinary memo scripts execute in the current console session and show output inline. The cooperative bundled examples still use their native runner and reset the Python session on return to avoid allocating two runtimes at once. This UI change requires real-device validation.

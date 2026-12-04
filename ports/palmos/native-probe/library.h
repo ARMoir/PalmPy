@@ -8,7 +8,6 @@
 #define LIB_DONE 2404
 #define LIB_PREV 2405
 #define LIB_NEXT 2406
-#define LIB_EDIT 2407
 #define CODE_FORM 2500
 #define CODE_FIELD 2501
 #define CODE_UP 2502
@@ -163,14 +162,22 @@ static void refresh_library(FormPtr form, ListPtr list,
     LstDrawList(list);
 }
 
-static Boolean palmpy_library(FormPtr parent, FieldPtr editor, Char *output) {
+struct library_selection {
+    Char *source;
+    UInt16 builtin; /* 0: none, 1: Clock, 2: Snake */
+    Char name[LIB_TITLE_MAX + 1];
+};
+
+static Boolean palmpy_library(FormPtr parent, struct library_selection *selection) {
+    selection->source = NULL;
+    selection->builtin = 0;
+    selection->name[0] = '\0';
     FormPtr form = FrmInitForm(LIB_FORM);
     if (!form) { FrmAlert(1001); return true; }
     struct library_page *page = MemPtrNew(sizeof(*page));
     if (!page) { FrmDeleteForm(form); FrmAlert(1001); return true; }
     UInt32 offset = 0;
     Boolean stop = false;
-    Char *edit_source = NULL;
     FrmSetActiveForm(form);
     ListPtr list = FrmGetObjectPtr(form, FrmGetObjectIndex(form, LIB_LIST));
     fill_library(page, offset);
@@ -192,35 +199,29 @@ static Boolean palmpy_library(FormPtr parent, FieldPtr editor, Char *output) {
                 refresh_library(form, list, page, offset);
                 continue;
             }
-            if (id == LIB_RUN || id == LIB_VIEW || id == LIB_EDIT) {
+            if (id == LIB_RUN || id == LIB_VIEW) {
                 Int16 selected = LstGetSelection(list);
                 if (selected < 0 || (UInt16)selected >= page->count) continue;
                 Boolean builtin = selected < 2;
                 if (id == LIB_RUN && builtin) {
-                    if (!palmpy_example(form, selected == 0)) { stop = true; break; }
-                    continue;
+                    selection->builtin = selected + 1;
+                    StrCopy(selection->name, page->names[selected]);
+                    break;
                 }
                 Char *memo = builtin ? NULL : read_memo(page->ids[selected]);
                 const Char *source = builtin
                     ? (selected == 0 ? palmpy_clock_source : palmpy_snake_source)
                     : memo;
                 if (!source) { FrmAlert(1001); continue; }
-                if (id == LIB_EDIT) {
-                    /* The cooperative examples require the native host, so
-                     * only ordinary memo scripts are copied into the editor. */
-                    if (builtin || StrLen(source) > EDIT_MAX) {
-                        FrmAlert(1002);
-                    } else {
-                        edit_source = memo;
-                        memo = NULL;
-                    }
-                } else if (id == LIB_VIEW) {
+                if (id == LIB_VIEW) {
                     if (!view_program(form, source)) stop = true;
+                    if (memo) MemPtrFree(memo);
+                    if (stop) break;
                 } else {
-                    run_source_output(source, output);
+                    selection->source = memo;
+                    StrCopy(selection->name, page->names[selected]);
+                    break;
                 }
-                if (memo) MemPtrFree(memo);
-                if (stop || edit_source) break;
                 continue;
             }
         }
@@ -232,14 +233,6 @@ static Boolean palmpy_library(FormPtr parent, FieldPtr editor, Char *output) {
     FrmDeleteForm(form);
     MemPtrFree(page);
     FrmSetActiveForm(parent);
-    if (!stop) {
-        FrmDrawForm(parent);
-        if (edit_source) {
-            FldDelete(editor, 0, FldGetTextLength(editor));
-            FldInsert(editor, edit_source, StrLen(edit_source));
-            FrmSetFocus(parent, FrmGetObjectIndex(parent, EDIT_FIELD));
-        }
-    }
-    if (edit_source) MemPtrFree(edit_source);
+    if (!stop) FrmDrawForm(parent);
     return !stop;
 }

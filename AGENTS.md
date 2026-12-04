@@ -41,3 +41,5 @@ Reference projects (review licenses and cite copied code): https://github.com/yu
 - Test shared scripts unchanged under CPython and both vintage runtimes as their APIs become available. CI currently runs the shared module test under CPython and the same embedded source under emulated m68000; PY86 execution still needs its own gate.
 - Preserve the 32 KiB GC heap and Palm OS 3.x compatibility until measured evidence supports changing them. Publish only after all applicable regression gates pass.
 - Native module sequence: time/localtime and datetime.now, then curses screen and keyboard, then storage/open and external imports. Do not represent unavailable APIs as working; in-memory io is supported separately from persistent files.
+
+- Console-first UI is the default. Keep input aligned with the live >>> prompt, immutable prior transcript, Load/Run/View Code, and inline memo-script output. Avoid concurrent loaded interpreter images on small Palm OS dynamic heaps. The previous editor/output modal was reported blank on TRGpro; do not restore it as default. Test actual cursor placement and redraw on hardware.

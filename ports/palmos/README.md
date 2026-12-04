@@ -79,3 +79,5 @@ The portable module expansion uses the same upstream C sources as PY86 where pos
 
 ### Inherited tag cleanup
 The upstream-tags.tsv inventory records the original upstream tag names, object IDs and object types before cleanup. Once a new full PalmPy release is published and verified, CI deletes only inventoried inherited tags whose object IDs still match and which have no GitHub release attached. PalmPy release tags, branches and upstream repository refs are unaffected. MicroPython's pinned 1.29.0 source and compile-time version constants are unchanged.
+
+Console-first revision: the main application no longer opens form 2000. Console form 2200 draws wrapped transcript lines using Palm font metrics and dynamically positions the native editable input at the prompt. Scroll history hides input until returning to the bottom. Load returns a selected script to the console; memo output stays inline. Built-in examples temporarily release the console VM and start a new session on return. The old editor and Edit browser action are removed; View Code remains read-only. Hardware test pending.
