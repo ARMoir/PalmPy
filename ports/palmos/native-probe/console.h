@@ -34,8 +34,14 @@ static void log_append(char *log, const char *text) {
     MemMove(log + old, text, n); log[old + n] = '\0';
 }
 static void redraw_log(FieldPtr field, char *log) {
-    FldEraseField(field); FldSetTextPtr(field, log);
-    FldRecalculateField(field, false); FldDrawField(field);
+    // Rebind even when the backing buffer address has not changed; Palm OS
+    // caches the length and wrapped lines for a read-only field.
+    FldEraseField(field);
+    FldSetTextPtr(field, NULL);
+    FldSetTextPtr(field, log);
+    FldRecalculateField(field, false);
+    FldSetScrollPosition(field, 0);
+    FldDrawField(field);
     for (UInt16 i = 0; i < CONSOLE_CAP && FldScrollable(field, winDown); ++i)
         FldScrollField(field, 1, winDown);
 }
@@ -58,7 +64,8 @@ static Boolean palmpy_console(FormPtr parent) {
     ready = true; console_banner(log);
     FrmSetActiveForm(form);
     FieldPtr history = field_at(form, CONSOLE_LOG), input = field_at(form, CONSOLE_INPUT);
-    FldSetTextPtr(history, log); FrmDrawForm(form); shown = true;
+    FrmDrawForm(form); shown = true;
+    redraw_log(history, log);
     FrmSetFocus(form, FrmGetObjectIndex(form, CONSOLE_INPUT));
     EventType event;
     for (;;) {
