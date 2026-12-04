@@ -29,3 +29,7 @@ $(BUILD)/PalmPySmoke.prc: $(BUILD)/smoke $(BUILD)/resources.stamp
 
 clean:
 	rm -rf $(BUILD)
+
+.PHONY: editor
+editor:
+	$(MAKE) -C native-probe editor

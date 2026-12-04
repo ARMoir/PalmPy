@@ -68,3 +68,7 @@ This test runs a freestanding big-endian ELF under QEMU's `m68000` CPU model. A 
 - M4: JSON and TRGpro-specific CF support; later Palm OS VFS as separate backend.
 
 No success on these gates is assumed before actual compilation and runtime tests.
+
+## Experimental native editor
+
+Build with `make -C ports/palmos editor PALMDEV=/path/to/palmdev_V3 PILRC=/path/to/pilrc`. Install `build/native-probe/editor/PalmPyEditor.prc` alongside the existing smoke app. Use the native field/Graffiti, Run, Clear, Output, Done and scroll buttons. Each Run uses a fresh 32 KiB interpreter heap; the source is not persisted. The output window retains at most 1023 bytes and indicates truncation. The application cannot interrupt a running script yet: use only short terminating code. GUI behavior requires emulator and physical TRGpro verification.

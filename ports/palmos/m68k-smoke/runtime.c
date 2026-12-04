@@ -94,3 +94,13 @@ int palmpy_run_smoke(void *stack_top, size_t stack_size, void *heap) {
     mp_deinit();
     return passed ? 0 : 1;
 }
+
+/* A fresh interpreter for each editor run; exceptions become text output. */
+int palmpy_run_source(void *stack_top, size_t stack_size, void *heap, const char *source) {
+    mp_cstack_init_with_top(stack_top, stack_size);
+    gc_init(heap, (uint8_t *)heap + PALMPY_SMOKE_HEAP_SIZE);
+    mp_init();
+    bool passed = run_python(source, NULL);
+    mp_deinit();
+    return passed ? 0 : 1;
+}

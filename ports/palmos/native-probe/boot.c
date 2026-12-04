@@ -29,23 +29,23 @@ _Static_assert(sizeof(struct payload_header) == 12, "payload header layout diffe
 _Static_assert(sizeof(struct payload_segment) == 8, "segment layout differs from packager");
 
 #ifdef PALMPY_RUNTIME
-struct print_buffer {
-    uint32_t length;
-    char text[192];
-};
 
 uint32_t palmpy_call_payload(probe_entry_t entry, probe_callback_t callback, void *context, void *stack_top);
 
 static uint32_t output_callback(void *context, const uint8_t *bytes, uint32_t length) {
-    struct print_buffer *output = context;
-    uint32_t available = sizeof(output->text) - output->length - 1;
+    struct palmpy_run_context *output = context;
+    uint32_t available = output->capacity - output->length - 1;
     uint32_t count = length < available ? length : available;
     for (uint32_t i = 0; i < count; ++i) {
         output->text[output->length + i] = (char)bytes[i];
     }
     output->length += count;
     output->text[output->length] = '\0';
-    return count;
+    if (count < length) {
+        output->truncated = 1;
+    }
+    /* Keep running even when the output window is full. */
+    return length;
 }
 #endif
 
@@ -190,6 +190,10 @@ static Boolean run_image(probe_callback_t callback, void *context) {
     return passed;
 }
 
+#ifdef PALMPY_EDITOR
+#include "editor.h"
+#endif
+
 UInt32 __attribute__((section(".start"))) palmpy_start(void) {
     SysAppInfoPtr app;
     void *previous;
@@ -198,12 +202,19 @@ UInt32 __attribute__((section(".start"))) palmpy_start(void) {
         return 1;
     }
     if (app->cmd == sysAppLaunchCmdNormalLaunch) {
-        #ifdef PALMPY_RUNTIME
-        struct print_buffer output;
+        #if defined(PALMPY_EDITOR)
+        palmpy_editor();
+        #elif defined(PALMPY_RUNTIME)
+        char text[192];
+        struct palmpy_run_context output;
+        output.source = NULL;
+        output.text = text;
+        output.capacity = sizeof(text);
         output.length = 0;
-        output.text[0] = '\0';
+        output.truncated = 0;
+        text[0] = '\0';
         Boolean passed = run_image(output_callback, &output);
-        FrmCustomAlert(passed ? 1000 : 1001, output.text, "", "");
+        FrmCustomAlert(passed ? 1000 : 1001, text, "", "");
         #else
         FrmAlert(run_image(test_callback, NULL) ? 1000 : 1001);
         #endif

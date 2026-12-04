@@ -47,7 +47,7 @@ jobs:
           palmdev_V3/buildtools/toolchain/bin/m68k-none-elf-gcc --version
       - name: Build and verify the Palm PRCs
         run: |
-          make -j2 -C ports/palmos native-probe native \
+          make -j2 -C ports/palmos native-probe native editor \
             PALMDEV="$RUNNER_TEMP/palmdev_V3" PILRC="$RUNNER_TEMP/pilrc/usr/bin/pilrc"
       - name: Run the packaged 68000 programs with modeled Palm traps
         run: |
@@ -61,6 +61,8 @@ jobs:
           path: |
             ports/palmos/build/native-probe/runtime/PalmPy.prc
             ports/palmos/build/native-probe/PalmPyAbi.prc
+            ports/palmos/build/native-probe/editor/PalmPyEditor.prc
+          retention-days: 7
           if-no-files-found: error
   m68000:
     name: MicroPython on emulated 68000 (Linux)
@@ -103,6 +105,7 @@ jobs:
         with:
           name: PalmPy-native-smoke
           path: ports/palmos/build/PalmPySmoke.prc
+          retention-days: 7
           if-no-files-found: error
   release:
     if: startsWith(github.ref, 'refs/tags/palmpy-smoke-v')
@@ -122,3 +125,52 @@ jobs:
           gh release create "$GITHUB_REF_NAME" PalmPySmoke.prc \
             --verify-tag --prerelease --title "PalmPy native smoke $GITHUB_REF_NAME" \
             --notes "Native C smoke application only; no Python runtime. Hardware validation not yet recorded."
+  rolling-release:
+    name: Publish latest PalmPy build
+    if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+    needs: [native, m68000, smoke]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: PalmPy-native
+          path: dist/native
+      - uses: actions/download-artifact@v4
+        with:
+          name: PalmPy-native-smoke
+          path: dist/classic
+      - name: Publish verified artifacts and prune old rolling releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          baseline=palmpy-hardware-smoke-20261204
+          if ! gh release view "$baseline" >/dev/null 2>&1; then
+            gh run download 47394950582 --name PalmPy-native --dir dist/baseline
+            mapfile -d '' base_assets < <(find dist/baseline -name '*.prc' -print0)
+            test "${#base_assets[@]}" -eq 2
+            gh release create "$baseline" "${base_assets[@]}" --target 64dede6b192eaf9ac96b8b4bc4f196d9fded8c09 \
+              --prerelease --title "PalmPy hardware smoke baseline" \
+              --notes "Original native CI build associated with successful TRGpro testing. Exact installed hardware artifact hash was not recorded."
+          fi
+          tag="palmpy-build-${GITHUB_RUN_NUMBER}"
+          mkdir -p publish
+          find dist/native dist/classic -name '*.prc' -exec cp {} publish/ \;
+          test -f publish/PalmPy.prc
+          test -f publish/PalmPyEditor.prc
+          test -f publish/PalmPyAbi.prc
+          test -f publish/PalmPySmoke.prc
+          (cd publish && sha256sum *.prc > SHA256SUMS.txt)
+          gh release create "$tag" publish/*.prc publish/SHA256SUMS.txt --target "$GITHUB_SHA" \
+            --prerelease --title "PalmPy build ${GITHUB_RUN_NUMBER}" \
+            --notes "Rolling development build. PalmPy.prc is the runtime smoke test. PalmPyEditor.prc is the experimental editor; GUI hardware testing is pending."
+          # Never remove the hardware baseline or manually named releases.
+          while IFS= read -r old; do
+            if [[ "$old" =~ ^palmpy-build-[0-9]+$ && "$old" != "$tag" ]]; then
+              gh release delete "$old" --cleanup-tag --yes
+            fi
+          done < <(gh release list --limit 100 --json tagName --jq '.[].tagName')

@@ -60,3 +60,24 @@ $(BUILD)/runtime/PalmPy.prc: $(BUILD)/runtime/code.bin $(BUILD)/runtime/payload.
 	cp runtime.rcp "$(@D)/runtime.rcp"
 	cd "$(@D)" && "$(PILRC)" -ro -o PalmPy.prc -creator PyPy -type appl -name PalmPy runtime.rcp
 	$(PYTHON) package_payload.py --verify "$@" "$(@D)" PyPy
+
+.PHONY: editor
+editor: $(BUILD)/editor/PalmPyEditor.prc
+
+$(BUILD)/editor:
+	mkdir -p "$@"
+
+$(BUILD)/editor/boot.elf: boot.c editor.h call_payload.S boot.ld payload.h Makefile | $(BUILD)/editor
+	$(CC) $(CFLAGS) $(SDK_FLAGS) -DPALMPY_RUNTIME -DPALMPY_EDITOR -mshort -fshort-enums -mpcrel -fpic \
+		-nostdlib -Wl,-T,boot.ld -o "$@" boot.c call_payload.S
+
+$(BUILD)/editor/code.bin: $(BUILD)/editor/boot.elf
+	$(TOOLCHAIN)objcopy -O binary -j .text "$<" "$@"
+
+$(BUILD)/editor/payload.rcp: $(BUILD)/runtime/runtime.elf package_payload.py payload.h | $(BUILD)/editor
+	$(PYTHON) package_payload.py "$(TOOLCHAIN)" "$<" "$(@D)"
+
+$(BUILD)/editor/PalmPyEditor.prc: $(BUILD)/editor/code.bin $(BUILD)/editor/payload.rcp editor.rcp
+	cp editor.rcp "$(@D)/editor.rcp"
+	cd "$(@D)" && "$(PILRC)" -ro -o PalmPyEditor.prc -creator PyEd -type appl -name "PalmPy Editor" editor.rcp
+	$(PYTHON) package_payload.py --verify "$@" "$(@D)" PyEd

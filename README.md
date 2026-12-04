@@ -26,3 +26,9 @@ See the [Palm port build and verification notes](ports/palmos/README.md) and [de
 ## License and references
 
 MicroPython is distributed under its upstream [license](LICENSE). Preserve upstream attribution and third-party licenses. See [original upstream README](README.upstream.md) for project information. Architectural references include [MicroPython X68000](https://github.com/yunkya2/micropython-x68k), [Pippy](https://github.com/retroprom/pippy), and [PRC-Tools Remix](https://github.com/jichu4n/prc-tools-remix).
+
+## Development builds
+
+[GitHub Releases](https://github.com/ARMoir/PalmPy/releases) is the download location for rolling prereleases. Successful master builds publish the current PRCs and SHA-256 checksums, then remove previous automatically named rolling releases. The original hardware smoke baseline is preserved separately. New CI artifacts expire after seven days.
+
+The experimental `PalmPyEditor.prc` has a native multiline field, Run, Clear, Output, Done and scrolling controls. It is a separate application (creator PyEd) and does not replace the smoke app. Each Run starts a fresh interpreter; source and output are limited to 1024 bytes. Scripts are not saved yet, and running code cannot yet be interrupted. Only try short terminating scripts. GUI execution has not been validated on hardware.

@@ -32,5 +32,9 @@ uint32_t probe_entry(probe_callback_t callback, void *context, void *stack_top) 
     if (setjmp(abort_smoke) != 0) {
         return 1;
     }
+    const struct palmpy_run_context *run = context;
+    if (run->source != NULL) {
+        return palmpy_run_source(stack_top, PALMPY_RUNTIME_STACK_BYTES, gc_heap, run->source);
+    }
     return palmpy_run_smoke(stack_top, PALMPY_RUNTIME_STACK_BYTES, gc_heap);
 }

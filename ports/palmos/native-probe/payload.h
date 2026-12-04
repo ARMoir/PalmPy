@@ -7,6 +7,16 @@
 typedef uint32_t (*probe_callback_t)(void *, const uint8_t *, uint32_t);
 typedef uint32_t (*probe_entry_t)(probe_callback_t, void *, void *);
 
+/* A null source selects the original, hardware-tested smoke script.
+ * All fields are 32-bit pointers under both compiler ABIs. */
+struct palmpy_run_context {
+    const char *source;
+    char *text;
+    uint32_t capacity;
+    uint32_t length;
+    uint32_t truncated;
+};
+
 #define PALMPY_RUNTIME_STACK_BYTES 12288u
 
 #define PROBE_CALLBACK_VALUE UINT32_C(0x50414c4d)

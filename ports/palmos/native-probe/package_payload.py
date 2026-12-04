@@ -142,7 +142,10 @@ def verify(path, output, creator):
         packaged = resources.get(key, b"")
         if packaged != data and not (len(data) % 2 and packaged == data + b"\0"):
             raise ValueError(f"missing or changed resource: {key}")
-    if resources.keys() != expected.keys() | {(b"Talt", 1000), (b"Talt", 1001)}:
+    ui_resources = {(b"Talt", 1000), (b"Talt", 1001)}
+    if creator == "PyEd":
+        ui_resources |= {(b"tFRM", 2000), (b"tFRM", 2100)}
+    if resources.keys() != expected.keys() | ui_resources:
         raise ValueError("unexpected Palm application resource directory")
     print(f"{path}: {len(content)} bytes, {count} resources; PRC structure verified")
 
