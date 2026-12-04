@@ -67,7 +67,7 @@ editor: $(BUILD)/editor/PalmPyEditor.prc
 $(BUILD)/editor:
 	mkdir -p "$@"
 
-$(BUILD)/editor/boot.elf: boot.c editor.h call_payload.S boot.ld payload.h Makefile | $(BUILD)/editor
+$(BUILD)/editor/boot.elf: boot.c editor.h console.h call_payload.S boot.ld payload.h Makefile | $(BUILD)/editor
 	$(CC) $(CFLAGS) $(SDK_FLAGS) -DPALMPY_RUNTIME -DPALMPY_EDITOR -mshort -fshort-enums -mpcrel -fpic \
 		-nostdlib -Wl,-T,boot.ld -o "$@" boot.c call_payload.S
 

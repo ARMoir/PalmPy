@@ -15,7 +15,12 @@ struct palmpy_run_context {
     uint32_t capacity;
     uint32_t length;
     uint32_t truncated;
+    uint32_t mode;
 };
+#define PALMPY_CONSOLE_INIT 1u
+#define PALMPY_CONSOLE_EXEC 2u
+#define PALMPY_CONSOLE_END 3u
+#define PALMPY_CONSOLE_FILE 4u
 
 #define PALMPY_RUNTIME_STACK_BYTES 12288u
 

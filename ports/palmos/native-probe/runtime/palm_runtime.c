@@ -33,6 +33,18 @@ uint32_t probe_entry(probe_callback_t callback, void *context, void *stack_top) 
         return 1;
     }
     const struct palmpy_run_context *run = context;
+    if (run->mode == PALMPY_CONSOLE_INIT) {
+        palmpy_console_init(stack_top, PALMPY_RUNTIME_STACK_BYTES, gc_heap);
+        return 0;
+    }
+    if (run->mode == PALMPY_CONSOLE_EXEC || run->mode == PALMPY_CONSOLE_FILE) {
+        return palmpy_console_exec(stack_top, PALMPY_RUNTIME_STACK_BYTES, run->source,
+            run->mode == PALMPY_CONSOLE_EXEC) ? 2 : 0;
+    }
+    if (run->mode == PALMPY_CONSOLE_END) {
+        palmpy_console_end();
+        return 0;
+    }
     if (run->source != NULL) {
         return palmpy_run_source(stack_top, PALMPY_RUNTIME_STACK_BYTES, gc_heap, run->source);
     }

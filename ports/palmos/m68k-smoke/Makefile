@@ -31,6 +31,11 @@ test: $(ELF)
 	$(Q)printf '%s\n' 'MicroPython 1.29.0, m68000 big-endian, 32768-byte GC heap' 'Hello from PalmPy!' 'Python arithmetic, exceptions and GC passed' 'Uncaught Python exception crossed the C boundary' '0' '1' '4' 'Editor script passed' > $(BUILD)/expected-prefix.out
 	$(Q)head -n 8 $(BUILD)/smoke.out | diff -u $(BUILD)/expected-prefix.out -
 	$(Q)grep -Fx 'ValueError: Editor exception' $(BUILD)/smoke.out
-	$(Q)tail -n 1 $(BUILD)/smoke.out | grep -Fx 'Editor recovered'
+	$(Q)grep -Fx 'Editor recovered' $(BUILD)/smoke.out
+	$(Q)grep -Fx '42' $(BUILD)/smoke.out
+	$(Q)grep -Fx '43' $(BUILD)/smoke.out
+	$(Q)grep -Fx 'ValueError: Console error' $(BUILD)/smoke.out
+	$(Q)grep -F 'NameError:' $(BUILD)/smoke.out
+	$(Q)tail -n 1 $(BUILD)/smoke.out | grep -Fx 'Console reset passed'
 
 include $(TOP)/py/mkrules.mk

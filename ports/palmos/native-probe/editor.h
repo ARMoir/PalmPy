@@ -7,6 +7,7 @@
 #define EDIT_DONE 2005
 #define EDIT_UP 2006
 #define EDIT_DOWN 2007
+#define EDIT_CONSOLE 2008
 #define OUTPUT_FORM 2100
 #define OUTPUT_FIELD 2101
 #define OUTPUT_DONE 2102
@@ -50,6 +51,7 @@ static void show_output(const char *text) {
     FrmDeleteForm(form);
 }
 
+#include "console.h"
 static void palmpy_editor(void) {
     char *output = MemPtrNew(OUTPUT_MAX);
     if (output == NULL) {
@@ -91,6 +93,10 @@ static void palmpy_editor(void) {
                 scroll_field(field, id == EDIT_UP ? winUp : winDown);
                 continue;
             }
+            if (id == EDIT_CONSOLE) {
+                if (!palmpy_console(form)) break;
+                continue;
+            }
             if (id == EDIT_OUTPUT) {
                 show_output(output);
                 continue;
@@ -112,6 +118,7 @@ static void palmpy_editor(void) {
                 context.capacity = OUTPUT_MAX;
                 context.length = 0;
                 context.truncated = 0;
+                context.mode = 0;
                 output[0] = '\0';
                 Boolean passed = run_image(output_callback, &context);
                 MemPtrFree(source);

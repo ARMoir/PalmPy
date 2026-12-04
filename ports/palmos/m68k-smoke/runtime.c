@@ -29,13 +29,13 @@ void nlr_jump_fail(void *value) {
     palmpy_smoke_fatal("Fatal: exception has no C handler\n");
 }
 
-static bool run_python(const char *source, const mp_obj_type_t *expected_exception) {
+static bool run_python_kind(const char *source, const mp_obj_type_t *expected_exception, mp_parse_input_kind_t kind) {
     nlr_buf_t nlr;
     if (nlr_push(&nlr) == 0) {
         mp_lexer_t *lex = mp_lexer_new_from_str_len(MP_QSTR__lt_stdin_gt_, source, strlen(source), 0);
         qstr source_name = lex->source_name;
-        mp_parse_tree_t tree = mp_parse(lex, MP_PARSE_FILE_INPUT);
-        mp_obj_t module = mp_compile(&tree, source_name, true);
+        mp_parse_tree_t tree = mp_parse(lex, kind);
+        mp_obj_t module = mp_compile(&tree, source_name, kind == MP_PARSE_SINGLE_INPUT);
         mp_call_function_0(module);
         nlr_pop();
         return expected_exception == NULL;
@@ -48,6 +48,21 @@ static bool run_python(const char *source, const mp_obj_type_t *expected_excepti
     return false;
 }
 
+static bool run_python(const char *source, const mp_obj_type_t *expected_exception) {
+    return run_python_kind(source, expected_exception, MP_PARSE_FILE_INPUT);
+}
+void palmpy_console_init(void *stack_top, size_t stack_size, void *heap) {
+    mp_cstack_init_with_top(stack_top, stack_size);
+    gc_init(heap, (uint8_t *)heap + PALMPY_SMOKE_HEAP_SIZE);
+    mp_init();
+}
+int palmpy_console_exec(void *stack_top, size_t stack_size, const char *source, int single) {
+    mp_cstack_init_with_top(stack_top, stack_size);
+    return run_python_kind(source, NULL, single ? MP_PARSE_SINGLE_INPUT : MP_PARSE_FILE_INPUT) ? 0 : 1;
+}
+void palmpy_console_end(void) {
+    mp_deinit();
+}
 int palmpy_run_smoke(void *stack_top, size_t stack_size, void *heap) {
     static const char smoke_script[] =
         "import gc, sys\n"

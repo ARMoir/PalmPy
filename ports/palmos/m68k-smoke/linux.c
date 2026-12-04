@@ -38,6 +38,18 @@ int palmpy_smoke_main(void *stack_top) {
         "raise ValueError('Editor exception')") == 0) {
         return 1;
     }
-    return palmpy_run_source(stack_top, 64 * 1024, gc_heap,
-        "print('Editor recovered')");
+    if (palmpy_run_source(stack_top, 64 * 1024, gc_heap,
+        "print('Editor recovered')") != 0) return 1;
+    palmpy_console_init(stack_top, 64 * 1024, gc_heap);
+    if (palmpy_console_exec(stack_top, 64 * 1024, "x = 40", 1) ||
+        palmpy_console_exec(stack_top, 64 * 1024, "x + 2", 1) ||
+        !palmpy_console_exec(stack_top, 64 * 1024, "raise ValueError('Console error')", 1) ||
+        palmpy_console_exec(stack_top, 64 * 1024, "x + 3", 1) ||
+        palmpy_console_exec(stack_top, 64 * 1024, "import gc; gc.collect()", 1)) return 1;
+    palmpy_console_end();
+    palmpy_console_init(stack_top, 64 * 1024, gc_heap);
+    if (!palmpy_console_exec(stack_top, 64 * 1024, "x", 1) ||
+        palmpy_console_exec(stack_top, 64 * 1024, "print('Console reset passed')", 1)) return 1;
+    palmpy_console_end();
+    return 0;
 }
