@@ -1,4 +1,4 @@
-# Classic PRC-Tools smoke build only.
+# Main application and internal diagnostic builds.
 PALM_CC ?= m68k-palmos-gcc
 PILRC ?= pilrc
 BUILD_PRC ?= build-prc
@@ -6,7 +6,7 @@ PALM_SDK ?= 3.5
 BUILD := build
 
 .PHONY: all smoke native-probe native clean
-all: smoke
+all: editor
 smoke: $(BUILD)/PalmPySmoke.prc
 native-probe:
 	$(MAKE) -C native-probe

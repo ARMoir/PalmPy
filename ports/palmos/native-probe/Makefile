@@ -15,7 +15,7 @@ SDK_FLAGS := $(foreach dir,$(SDK_DIRS),-isystem $(SDK)/$(dir))
 
 .PHONY: all runtime
 all: $(BUILD)/PalmPyAbi.prc
-runtime: $(BUILD)/runtime/PalmPy.prc
+runtime: $(BUILD)/runtime/PalmPyRuntimeSmoke.prc
 
 $(BUILD)/runtime:
 	mkdir -p "$@"
@@ -56,13 +56,13 @@ $(BUILD)/runtime/runtime.elf:
 $(BUILD)/runtime/payload.rcp: $(BUILD)/runtime/runtime.elf package_payload.py payload.h
 	$(PYTHON) package_payload.py "$(TOOLCHAIN)" "$<" "$(@D)"
 
-$(BUILD)/runtime/PalmPy.prc: $(BUILD)/runtime/code.bin $(BUILD)/runtime/payload.rcp runtime.rcp
+$(BUILD)/runtime/PalmPyRuntimeSmoke.prc: $(BUILD)/runtime/code.bin $(BUILD)/runtime/payload.rcp runtime.rcp
 	cp runtime.rcp "$(@D)/runtime.rcp"
-	cd "$(@D)" && "$(PILRC)" -ro -o PalmPy.prc -creator PyPy -type appl -name PalmPy runtime.rcp
+	cd "$(@D)" && "$(PILRC)" -ro -o PalmPyRuntimeSmoke.prc -creator PyPy -type appl -name "PalmPy Runtime Smoke" runtime.rcp
 	$(PYTHON) package_payload.py --verify "$@" "$(@D)" PyPy
 
 .PHONY: editor
-editor: $(BUILD)/editor/PalmPyEditor.prc
+editor: $(BUILD)/editor/PalmPy.prc
 
 $(BUILD)/editor:
 	mkdir -p "$@"
@@ -77,7 +77,7 @@ $(BUILD)/editor/code.bin: $(BUILD)/editor/boot.elf
 $(BUILD)/editor/payload.rcp: $(BUILD)/runtime/runtime.elf package_payload.py payload.h | $(BUILD)/editor
 	$(PYTHON) package_payload.py "$(TOOLCHAIN)" "$<" "$(@D)"
 
-$(BUILD)/editor/PalmPyEditor.prc: $(BUILD)/editor/code.bin $(BUILD)/editor/payload.rcp editor.rcp
+$(BUILD)/editor/PalmPy.prc: $(BUILD)/editor/code.bin $(BUILD)/editor/payload.rcp editor.rcp
 	cp editor.rcp "$(@D)/editor.rcp"
-	cd "$(@D)" && "$(PILRC)" -ro -o PalmPyEditor.prc -creator PyEd -type appl -name "PalmPy Editor" editor.rcp
+	cd "$(@D)" && "$(PILRC)" -ro -o PalmPy.prc -creator PyEd -type appl -name PalmPy editor.rcp
 	$(PYTHON) package_payload.py --verify "$@" "$(@D)" PyEd

@@ -21,7 +21,7 @@ Reference projects (review licenses and cite copied code): https://github.com/yu
 
 ## Verified bring-up milestone
 
-- The native `PalmPy.prc` runs an embedded MicroPython v1.29.0 smoke script with a 32 KiB GC heap and a dedicated 12 KiB stack. Keep the Palm launcher on the 16-bit SDK ABI and the interpreter on a 32-bit freestanding ABI.
+- The internal `PalmPyRuntimeSmoke.prc` runs an embedded MicroPython v1.29.0 smoke script with a 32 KiB GC heap and a dedicated 12 KiB stack. Keep the Palm launcher on the 16-bit SDK ABI and the interpreter on a 32-bit freestanding ABI.
 - The patched Palm GCC 9.1 compiles the launcher and ABI probe. Its 32-bit mode crashes internally on upstream VM sources, so build the interpreter with GNU `m68k-linux-gnu-gcc` and no Linux runtime. Keep individually relocatable Palm banks within the 60 KiB build limit.
 - Both PRCs passed structural validation and executed under Unicorn m68000 with modeled Palm traps. The separate Linux ELF passed QEMU m68000 with GCC 9.4.0 and QEMU 7.2.22.
 - CloudpilotEmu 2.3.0 on an emulated Palm m105 running Palm OS 3.5.1 installed `PalmPy.prc` and showed the full smoke output. A separate emulated Palm V session showed the startup-failure alert. Record the device, OS version, and available contiguous memory when investigating that failure or testing on a physical TRGpro. See [port build and verification notes](ports/palmos/README.md).
@@ -29,7 +29,7 @@ Reference projects (review licenses and cite copied code): https://github.com/yu
 - Physical TRGpro 8022A validation (December 4, 2026): owner photo confirms full Python smoke output, including arithmetic, exceptions, GC and the deliberate Python-to-C exception test. Owner confirms OK returns to the launcher. Palm III front casing is cosmetic. Exact ROM version, available dynamic heap, and repeat launch are not yet recorded. Next milestone: native editor/REPL with bounded memory usage; preserve the working smoke regression.
 
 - Keep the native runtime smoke PRC and its exact-output regression while developing the separate PalmPyEditor application. The first editor is a fresh-VM script runner, not a stateful REPL; source/output buffers are bounded. GUI hardware validation and an interrupt mechanism are required before general-purpose use.
-- The rolling release job publishes only after all build and regression jobs pass. Preserve the original hardware smoke baseline and never delete manually named releases. CI artifacts use short retention.
+- The rolling release job publishes only after all build and regression jobs pass. Preserve the original hardware smoke baseline and never delete manually named releases. CI artifacts use short retention. Publish exactly one application asset, PalmPy.prc (creator PyEd, database name PalmPy); all diagnostics remain internal. The release notes carry SHA-256.
 
 - Physical TRGpro validation: console execution, help, persistent imports, list comprehensions, GC (31808 -> 30720 -> 31776 bytes free), Clock and Snake rendering observed; Snake works but is slow. Preserve this baseline. Load browser uses read-only public marked Memo Pad records, bounded input, explicit Run/View Code; no automatic execution or memo write-back. New forms and database access need hardware verification.
 
@@ -44,4 +44,4 @@ Reference projects (review licenses and cite copied code): https://github.com/yu
 
 - Console-first UI is the default. Keep input aligned with the live >>> prompt, immutable prior transcript, Load/Run/View Code, and inline memo-script output. Avoid concurrent loaded interpreter images on small Palm OS dynamic heaps. The previous editor/output modal was reported blank on TRGpro; do not restore it as default. Test actual cursor placement and redraw on hardware.
 
-- Release safety: failed or cancelled CI must not prune the prior published release. Upload the candidate as a draft, download and compare its checksum manifest and all four PRCs, promote to Latest, verify the public download again, and only then prune earlier rolling releases in a separate success-only step. Serialize runs on each ref instead of cancelling running publication. Never delete the latest or manually named releases. A failed candidate draft may remain until a later successful cleanup.
+- Release safety: failed or cancelled CI must not prune the prior published release. Upload the candidate as a draft, download and byte-compare the single public PalmPy.prc with CI output, promote to Latest, verify the public download again, and only then prune earlier rolling releases in a separate success-only step. Serialize runs on each ref instead of cancelling running publication. Never delete the latest or manually named releases. A failed candidate draft may remain until a later successful cleanup.

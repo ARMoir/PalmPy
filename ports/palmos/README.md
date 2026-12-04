@@ -10,7 +10,7 @@ Use an x86-64 Linux host with GNU Make, Python 3, `gcc-m68k-linux-gnu`, `libc6-d
 make -C ports/palmos native-probe native PALMDEV=/path/to/palmdev_V3 PILRC=/path/to/pilrc
 ```
 
-- `build/native-probe/runtime/PalmPy.prc` displays the output of one built-in Python script. The script exercises arithmetic, Python and C exception handling, and garbage collection with a 32 KiB heap.
+- `build/native-probe/runtime/PalmPyRuntimeSmoke.prc` displays the output of one built-in Python script. The script exercises arithmetic, Python and C exception handling, and garbage collection with a 32 KiB heap.
 - `build/native-probe/PalmPyAbi.prc` is a smaller native test of resource loading, writable globals, initialized pointers, and the Palm SDK calling convention.
 
 The build checks the application header, required resources, code banks, and relocation metadata in each PRC. The launcher links against Palm OS traps and uses the 16-bit SDK C ABI. The interpreter uses a 32-bit C ABI and links without Linux libraries or system calls. It is copied into separately allocated, relocated banks. The launcher uses a separate 12 KiB interpreter stack and captures Python's output for a Palm alert. This milestone runs the built-in smoke script on launch.
@@ -33,7 +33,7 @@ Install classic PRC-Tools, PilRC, and Palm OS 3.5 SDK (see AGENTS.md). Run palmd
 
 The smoke application displays whether a 32 KiB dynamic heap allocation succeeded; it frees the block before showing the alert. Install PalmPySmoke.prc via HotSync or an emulator. Tap OK to return to the launcher. Report the ROM version and whether allocation succeeded.
 
-CI uses the legacy PRC-Tools container and SDK revisions recorded in [the last successful master build before the workflow cleanup](https://github.com/ARMoir/PalmPy/actions/runs/47388997207). The GitHub workflow uploads the smoke PRC on ordinary builds. Deliberate `palmpy-smoke-v*` tags publish a smoke-only prerelease.
+CI uses the legacy PRC-Tools container and SDK revisions recorded in [the last successful master build before the workflow cleanup](https://github.com/ARMoir/PalmPy/actions/runs/47388997207). The GitHub workflow retains smoke PRCs as internal artifacts only.
 
 ## Modern compiler and interpreter
 
@@ -71,7 +71,7 @@ No success on these gates is assumed before actual compilation and runtime tests
 
 ## Experimental native editor
 
-Build with `make -C ports/palmos editor PALMDEV=/path/to/palmdev_V3 PILRC=/path/to/pilrc`. Install `build/native-probe/editor/PalmPyEditor.prc` alongside the existing smoke app. Use the native field/Graffiti, Run, Clear, Output, Done and scroll buttons. Each Run uses a fresh 32 KiB interpreter heap; the source is not persisted. The output window retains at most 1023 bytes and indicates truncation. The application cannot interrupt a running script yet: use only short terminating code. GUI behavior requires emulator and physical TRGpro verification.
+Build with `make -C ports/palmos editor PALMDEV=/path/to/palmdev_V3 PILRC=/path/to/pilrc`. Install only `build/native-probe/editor/PalmPy.prc` (creator PyEd). The console opens directly; use Exec, Load, Help, Reset and Done. Scripts run in the interactive VM; source is not persisted. The output window retains at most 1023 bytes and indicates truncation. The application cannot interrupt a running script yet: use only short terminating code. GUI behavior requires emulator and physical TRGpro verification.
 
 The Load browser uses the native Memo Pad DATA/memo database in read-only mode, scans public records marked with a first line `# filename.py`, and reopens the selected record by unique ID. View Code supports up to 8192 bytes, including the full bundled examples; Edit copies ordinary memo scripts into the existing 1024-byte editor only. Built-in programs run using their native cooperative frame runner. Memo programs use ordinary file-input execution. No records are modified. Device verification pending.
 
@@ -83,3 +83,5 @@ The upstream-tags.tsv inventory records the original upstream tag names, object 
 Console-first revision: the main application no longer opens form 2000. Console form 2200 draws wrapped transcript lines using Palm font metrics and dynamically positions the native editable input at the prompt. Scroll history hides input until returning to the bottom. Load returns a selected script to the console; memo output stays inline. Built-in examples temporarily release the console VM and start a new session on return. The old editor and Edit browser action are removed; View Code remains read-only. Hardware test pending.
 
 Release hardening: candidates are uploaded as drafts and checked against CI SHA256 sums before promotion to Latest. A separate success-only cleanup rechecks the latest release before deleting prior rolling tags/releases. In-progress workflows are no longer cancelled by new pushes on the same ref. Failed drafts may remain unpublished until the next successful build. The previous published build 19-1 was confirmed intact after the console compile failure.
+
+Public releases now attach exactly one PRC: PalmPy.prc (the console-first app, creator PyEd, Palm database name PalmPy). Runtime smoke, ABI probe and classic smoke PRCs are internal artifacts. SHA-256 is recorded in release notes; draft and public downloads are byte-compared to CI output before pruning. The old PyPy diagnostic application can be removed separately on device.

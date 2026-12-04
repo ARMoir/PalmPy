@@ -2,7 +2,6 @@ name: PalmPy
 on:
   push:
     branches: ['master', 'palmpy/**']
-    tags: ['palmpy-smoke-v*']
     paths:
       - 'ports/palmos/**'
       - 'py/**'
@@ -54,14 +53,19 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/palm-test"
           "$RUNNER_TEMP/palm-test/bin/python" -m pip install unicorn==2.1.4
           "$RUNNER_TEMP/palm-test/bin/python" ports/palmos/native-probe/test_prc.py ports/palmos/build/native-probe/PalmPyAbi.prc
-          "$RUNNER_TEMP/palm-test/bin/python" ports/palmos/native-probe/test_prc.py --runtime ports/palmos/build/native-probe/runtime/PalmPy.prc
+          "$RUNNER_TEMP/palm-test/bin/python" ports/palmos/native-probe/test_prc.py --runtime ports/palmos/build/native-probe/runtime/PalmPyRuntimeSmoke.prc
       - uses: actions/upload-artifact@v4
         with:
-          name: PalmPy-native
+          name: PalmPy-application
+          path: ports/palmos/build/native-probe/editor/PalmPy.prc
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PalmPy-diagnostics
           path: |
-            ports/palmos/build/native-probe/runtime/PalmPy.prc
+            ports/palmos/build/native-probe/runtime/PalmPyRuntimeSmoke.prc
             ports/palmos/build/native-probe/PalmPyAbi.prc
-            ports/palmos/build/native-probe/editor/PalmPyEditor.prc
           retention-days: 7
           if-no-files-found: error
   cpython:
@@ -123,25 +127,6 @@ jobs:
           path: ports/palmos/build/PalmPySmoke.prc
           retention-days: 7
           if-no-files-found: error
-  tagged-smoke-release:
-    name: Publish optional tagged smoke prerelease
-    if: startsWith(github.ref, 'refs/tags/palmpy-smoke-v')
-    needs: smoke
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: PalmPy-native-smoke
-      - name: Publish tagged smoke prerelease
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release create "$GITHUB_REF_NAME" PalmPySmoke.prc \
-            --verify-tag --prerelease --title "PalmPy native smoke $GITHUB_REF_NAME" \
-            --notes "Native C smoke application only; no Python runtime. Hardware validation not yet recorded."
   rolling-release:
     name: Publish GitHub Release (latest)
     if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
@@ -154,56 +139,30 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: PalmPy-native
-          path: dist/native
-      - uses: actions/download-artifact@v4
-        with:
-          name: PalmPy-native-smoke
-          path: dist/classic
+          name: PalmPy-application
+          path: publish
       - name: Stage and verify replacement release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          baseline=palmpy-hardware-smoke-20261204
-          # Historical commits can require workflow-write permission to create a tag.
-          # The normal Actions token cannot grant that permission. Never block new builds.
-          if ! gh release view "$baseline" >/dev/null 2>&1; then
-            if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$baseline" >/dev/null 2>&1; then
-              echo "Publishing existing hardware baseline tag"
-              gh run download 47394950582 --name PalmPy-native --dir dist/baseline
-              mapfile -d '' base_assets < <(find dist/baseline -name '*.prc' -print0)
-              test "${#base_assets[@]}" -eq 2
-              gh release create "$baseline" "${base_assets[@]}" --verify-tag \
-                --prerelease --title "PalmPy hardware smoke baseline" \
-                --notes "Original native CI build associated with successful TRGpro testing. Exact installed hardware artifact hash was not recorded."
-            else
-              echo "::warning::Historical baseline tag needs to be created by the repository owner; the original CI artifact is unchanged."
-            fi
-          fi
           tag="palmpy-build-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
-          mkdir -p publish
-          find dist/native dist/classic -name '*.prc' -exec cp {} publish/ \;
-          test -f publish/PalmPy.prc
-          test -f publish/PalmPyEditor.prc
-          test -f publish/PalmPyAbi.prc
-          test -f publish/PalmPySmoke.prc
-          (cd publish && sha256sum *.prc > SHA256SUMS.txt)
+          test -s publish/PalmPy.prc
+          checksum=$(sha256sum publish/PalmPy.prc | cut -d ' ' -f 1)
           # Keep the currently published release available until every candidate
           # asset has been downloaded from GitHub and checked against CI output.
-          gh release create "$tag" publish/*.prc publish/SHA256SUMS.txt --target "$GITHUB_SHA" \
+          gh release create "$tag" publish/PalmPy.prc --target "$GITHUB_SHA" \
             --draft --latest=false --title "PalmPy build ${GITHUB_RUN_NUMBER}" \
-            --notes "Automated build from master after all CI checks passed. PalmPyEditor.prc is the main application; PalmPy.prc is the runtime smoke test. Hardware validation of this particular build is pending."
+            --notes "Install PalmPy.prc: the complete console, program browser and bundled examples. All CI checks passed. Hardware validation of this particular build is pending. SHA-256: $checksum"
           release_id=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name == \"$tag\" and .draft == true) | .id")
           [[ "$release_id" =~ ^[0-9]+$ ]]
           mkdir -p verify-release
-          for file in PalmPy.prc PalmPyEditor.prc PalmPyAbi.prc PalmPySmoke.prc SHA256SUMS.txt; do
+          for file in PalmPy.prc; do
             asset_id=$(gh api "repos/$GITHUB_REPOSITORY/releases/$release_id" --jq ".assets[] | select(.name == \"$file\" and .state == \"uploaded\") | .id")
             [[ "$asset_id" =~ ^[0-9]+$ ]]
             gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$asset_id" > "verify-release/$file"
           done
-          cmp publish/SHA256SUMS.txt verify-release/SHA256SUMS.txt
-          (cd verify-release && sha256sum -c SHA256SUMS.txt)
+          cmp publish/PalmPy.prc verify-release/PalmPy.prc
           # Only now promote the complete draft. The previous release is untouched.
           gh release edit "$tag" --draft=false --latest
           gh release view "$tag" --json isDraft,isPrerelease --jq 'if (.isDraft or .isPrerelease) then error("Expected a published full release") else "Published full release verified" end'
@@ -212,8 +171,7 @@ jobs:
           # Verify the public release download route before allowing any cleanup.
           mkdir -p public-release
           gh release download "$tag" --dir public-release
-          cmp publish/SHA256SUMS.txt public-release/SHA256SUMS.txt
-          (cd public-release && sha256sum -c SHA256SUMS.txt)
+          cmp publish/PalmPy.prc public-release/PalmPy.prc
       - name: Prune old releases only after replacement verification
         if: success()
         env:
@@ -223,7 +181,7 @@ jobs:
           tag="palmpy-build-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
           latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '.tag_name')
           test "$latest" = "$tag"
-          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '.assets | length')" -eq 5
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '.assets | length')" -eq 1
           # Never remove the hardware baseline or manually named releases.
           old_tags=$(gh release list --limit 100 --json tagName --jq '.[].tagName')
           while IFS= read -r old; do
