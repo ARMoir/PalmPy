@@ -29,7 +29,7 @@ async function build() {
 }
 async function main(){
   await build();
-  const routes = {'/':['index.html','text/html; charset=utf-8'],'/app.js':['app.js','application/javascript'],'/format.js':['format.js','application/javascript'],'/engine.js':['engine.js','application/javascript']};
+  const routes = {'/':['index.html','text/html; charset=utf-8'],'/app.js':['app.js','application/javascript'],'/session.js':['session.js','application/javascript'],'/format.js':['format.js','application/javascript'],'/engine.js':['engine.js','application/javascript']};
   const server = http.createServer((req,res)=>{
     if(req.method!=='GET' || !routes[req.url]) {res.writeHead(404);res.end('Not found');return;}
     const [file,type]=routes[req.url];

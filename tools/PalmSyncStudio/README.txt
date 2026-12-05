@@ -1,4 +1,4 @@
-PALMSYNC STUDIO - preview 0.1
+PALMSYNC STUDIO - preview 0.2
 
 WINDOWS USB DRIVER SETUP (ONE TIME)
 
@@ -49,8 +49,15 @@ required; if you switched to libusbK, the browser may require switching back.
 Real hardware validation (2026-12-05): Sony CLIE PEG-TJ37, Windows 11,
 WinUSB and browser WebUSB: enumerated 62 internal databases and installed
 PalmPy.prc successfully in about three seconds. PalmPy then launched.
-A consecutive HotSync handshake timed out; reset the connection or close
-and reopen the page between sessions. Backups are not yet hardware-tested.
+A consecutive HotSync handshake timed out on version 0.1. Version 0.2 uses
+one selected USB device per operation, explicit close on success/failure,
+separate handshake/startup/end timeouts, and a retry button that retains
+selected files. If the handshake stalls, cancel HotSync on the Palm, click
+Retry last operation, and initiate a new USB HotSync. The Sony must finish
+disconnecting before retrying. No automatic retries after a transfer starts.
+If cleanup cannot be confirmed, close and reopen the tab. Reset connection
+cancels an active connection or clears the remembered device when idle.
+Version 0.2 needs real-hardware regression testing; backups remain untested.
 
 List device reads the internal RAM database inventory. Select one or more
 entries, start a fresh HotSync, and Back up selected. A ZIP download link
@@ -69,3 +76,7 @@ Upstream: https://github.com/jichu4n/palm-sync (Apache-2.0).
 Validation: JavaScript syntax and binary/ZIP format checks performed.
 Windows launch, browser bundle generation, device listing and PRC transfer
 confirmed on the Sony TJ37 by the owner. Other devices remain untested.
+
+Version 0.2 diagnostics report connection phases and handshake byte counts,
+not raw Palm database records. No driver changes are needed after a successful
+USB open and claim. Run node --test session.test.cjs for mock lifecycle tests.
