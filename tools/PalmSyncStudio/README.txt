@@ -1,4 +1,4 @@
-PALMSYNC STUDIO - preview 0.2.3
+PALMSYNC STUDIO - preview 0.2.4
 
 WINDOWS USB DRIVER SETUP (ONE TIME)
 
@@ -103,3 +103,11 @@ recognize its length and opcode rather than requiring all fields to match a
 sample capture. Preserve all original bytes. Normal frames pass unchanged.
 Reference: https://github.com/jichu4n/pilot-link/blob/master/libpisock/net.c
 Hardware confirmation of the recovered handshake is pending.
+
+Version 0.2.4 uses split writes for large, valid Sony TJ NetSync frames:
+6-byte header followed by body chunks of at most 4096 bytes, following
+pilot-link net_tx() USB compatibility guidance. Small frames keep the
+previously working path. Resource timeout diagnostics include type, ID and
+size. Short USB writes are errors; cancellation stops subsequent chunks.
+The owner's 0.2.2 SimCity installation completed the handshake but stalled
+on a resource write. The split-write fix needs hardware validation.

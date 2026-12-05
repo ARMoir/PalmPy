@@ -20,6 +20,28 @@ function createInitialFrameRepair(enabled,log){
     return chunk;
   };
 }
+// pilot-link net_tx() sends the six-byte NetSync header separately and
+// limits the body writes to 4096 bytes for USB compatibility.
+// Preserve the already working small-frame path and limit the workaround
+// to large, well-formed NetSync frames on the Sony TJ.
+async function writeUsbFrame(device,endpoint,chunk,splitLarge,check,log){
+  const n=chunk.length;
+  const declared=n>=6?chunk[2]*0x1000000+chunk[3]*0x10000+chunk[4]*256+chunk[5]:-1;
+  const split=splitLarge&&n>64&&chunk[0]===1&&declared===n-6;
+  const write=async(start,end)=>{
+    check();
+    const data=chunk.buffer.slice(chunk.byteOffset+start,chunk.byteOffset+end);
+    const result=await device.transferOut(endpoint,data);
+    if(result.status!=='ok')throw Error('USB write failed: '+result.status);
+    if(result.bytesWritten!==undefined&&result.bytesWritten!==end-start)
+      throw Error('Short USB write: '+result.bytesWritten+'/'+(end-start));
+    check();
+  };
+  if(!split){await write(0,n);return;}
+  if(n>4102)log('USB split write: '+declared+' byte body, 4096-byte chunks');
+  await write(0,6);
+  for(let offset=6;offset<n;offset+=4096)await write(offset,Math.min(n,offset+4096));
+}
 // Browser timer methods require their native Window receiver. Do not store
 // unbound setTimeout/clearTimeout methods on the injectable clock object.
 function makePalmSession(api,log,clock={
@@ -81,12 +103,11 @@ function makePalmSession(api,log,clock={
         }
         _write(chunk,encoding,callback){
           if(signal.aborted||closing){callback(Error('Connection cancelled'));return;}
-          Promise.resolve().then(()=>{
-            if(signal.aborted||closing)throw Error('Connection cancelled');
-            return device.transferOut(endpoints.outEndpoint,chunk.buffer.slice(chunk.byteOffset,chunk.byteOffset+chunk.byteLength));
-          }).then(r=>{
-            if(r.status!=='ok')callback(Error('USB write failed: '+r.status));else callback(null);
-          },callback);
+          const check=()=>{if(signal.aborted||closing)throw Error('Connection cancelled');};
+          writeUsbFrame(device,endpoints.outEndpoint,chunk,id==='054c:0169'&&cfg.protocolStackType==='netSync',check,log).then(()=>callback(null),error=>{
+            if(!closing)log('USB write: '+describe(error));
+            callback(error);
+          });
         }
       }
       stream=new SafeUsbStream(device,endpoints);
@@ -106,13 +127,18 @@ function makePalmSession(api,log,clock={
         abortCheck(signal);
         if(transportFault)throw transportFault;
         if(!requestsAllowed)throw Error('HotSync session closed');
-        const name=args[0]?.constructor?.name||'DLP command';
+        const request=args[0];
+        const name=request?.constructor?.name||'DLP command';
+        const resource=name==='DlpWriteResourceReqType';
+        const detail=resource?' '+String(request.type)+' #'+request.id+' ('+(request.data?.length??'?')+' bytes)':'';
+        const commandLabel=name+detail;
+        if(resource&&request.data?.length>=4096)log('Writing resource'+detail);
         try {
           // Every acknowledged DLP command starts a new inactivity deadline.
           // A large install or backup can continue while replies are arriving.
-          return await bounded(execute(...args),15000,name,signal);
+          return await bounded(execute(...args),15000,commandLabel,signal);
         }catch(e){
-          if(signal.aborted||e.message===name+' timed out'){
+          if(signal.aborted||e.message===commandLabel+' timed out'){
             transportFault=e;
             requestsAllowed=false;
             closing=true;
@@ -155,5 +181,5 @@ function makePalmSession(api,log,clock={
   }
   return {run,bounded};
 }
-if(typeof module!=='undefined'){module.exports=makePalmSession;module.exports.createInitialFrameRepair=createInitialFrameRepair;}
+if(typeof module!=='undefined'){module.exports=makePalmSession;module.exports.createInitialFrameRepair=createInitialFrameRepair;module.exports.writeUsbFrame=writeUsbFrame;}
 else window.makePalmSession=makePalmSession;

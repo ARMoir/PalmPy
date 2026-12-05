@@ -104,3 +104,36 @@ test('incorrect length or second opcode is not repaired',()=>{
   const short=wakeup.slice(0,21);
   assert.equal(repair(true,()=>{})(short),short);
 });
+
+const writeFrame=makePalmSession.writeUsbFrame;
+function usbFrame(size){
+ const frame=Buffer.alloc(size+6);frame[0]=1;frame[1]=1;
+ frame[2]=(size>>>24)&255;frame[3]=(size>>>16)&255;frame[4]=(size>>>8)&255;frame[5]=size&255;
+ for(let i=6;i<frame.length;i++)frame[i]=i&255;
+ return frame;
+}
+test('large Sony NetSync frame splits header and body without changing bytes',async()=>{
+ const raw=usbFrame(10000);const writes=[];
+ const device={async transferOut(endpoint,data){assert.equal(endpoint,1);writes.push(new Uint8Array(data));return {status:'ok',bytesWritten:data.byteLength};}};
+ await writeFrame(device,1,raw,true,()=>{},()=>{});
+ assert.deepEqual(writes.map(x=>x.length),[6,4096,4096,1808]);
+ assert.deepEqual(writes.flatMap(x=>[...x]),[...raw]);
+});
+test('small or non-Sony frame keeps the working single-write path',async()=>{
+ for(const [raw,split] of [[usbFrame(50),true],[usbFrame(10000),false]]){
+  const lengths=[];const device={async transferOut(_,data){lengths.push(data.byteLength);return {status:'ok',bytesWritten:data.byteLength};}};
+  await writeFrame(device,1,raw,split,()=>{},()=>{});
+  assert.deepEqual(lengths,[raw.length]);
+ }
+});
+test('short USB write rejects without sending the remaining resource',async()=>{
+ const writes=[];const device={async transferOut(_,data){writes.push(data.byteLength);return {status:'ok',bytesWritten:data.byteLength-1};}};
+ let error;try{await writeFrame(device,1,usbFrame(10000),true,()=>{},()=>{});}catch(e){error=e;}
+ assert.match(error.message,/Short USB write/);assert.deepEqual(writes,[6]);
+});
+test('cancelled split write stops before sending another chunk',async()=>{
+ const writes=[];let cancelled=false;
+ const device={async transferOut(_,data){writes.push(data.byteLength);cancelled=true;return {status:'ok',bytesWritten:data.byteLength};}};
+ let error;try{await writeFrame(device,1,usbFrame(10000),true,()=>{if(cancelled)throw Error('cancelled');},()=>{});}catch(e){error=e;}
+ assert.match(error.message,/cancelled/);assert.deepEqual(writes,[6]);
+});
