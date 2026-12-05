@@ -1,20 +1,18 @@
 'use strict';
 // One-shot browser USB lifecycle. Protocol and database I/O remain upstream palm-sync.
-// Upstream NetSyncConnection expects a six-byte frame header before this
-// exact 22-byte wakeup request. Some Sony TJ USB sessions appear to lose
-// the header. Recover only an exact match at the beginning of a session.
-// Reference: palm-sync src/protocols/sync-connections.ts,
-// NET_SYNC_HANDSHAKE_REQUEST_1 and net-sync-protocol.ts.
+// pilot-link libpisock/net.c, net_rx(), explicitly recognizes a headerless
+// 0x90 wakeup on the first transaction. Sony TJ hardware logs confirm that
+// its first USB input can be 22 bytes beginning 90 01. The remaining fields
+// need not match a captured example. Preserve the actual device payload.
+// https://github.com/jichu4n/pilot-link/blob/master/libpisock/net.c
 function createInitialFrameRepair(enabled,log){
-  const wakeup=[0x90,0x01,0,0,0,0,0,0,0,0x20,0,0,0,0x08,0x01,0,0,0,0,0,0,0];
   let first=true;
   return chunk=>{
     if(!enabled||!first||!chunk||!chunk.length)return chunk;
     first=false;
-    if(chunk.length===wakeup.length&&wakeup.every((byte,i)=>chunk[i]===byte)){
-      // Preserve the upstream Buffer type, including browserified Buffer.
-      const frame=chunk.constructor.from([1,1,0,0,0,wakeup.length,...wakeup]);
-      log('Recovered missing six-byte NetSync header on exact initial wakeup request.');
+    if(chunk.length===22&&chunk[0]===0x90&&chunk[1]===0x01){
+      const frame=chunk.constructor.from([1,1,0,0,0,22,...chunk]);
+      log('Recovered headerless Sony NetSync wakeup (22 bytes, 90 01).');
       return frame;
     }
     const prefix=Array.from(chunk.slice(0,6),byte=>byte.toString(16).padStart(2,'0')).join(' ');

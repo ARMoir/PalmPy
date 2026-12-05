@@ -1,4 +1,4 @@
-PALMSYNC STUDIO - preview 0.2.2
+PALMSYNC STUDIO - preview 0.2.3
 
 WINDOWS USB DRIVER SETUP (ONE TIME)
 
@@ -96,3 +96,10 @@ reframed. Normal frames and fragmented headers pass through unchanged.
 Logs show the initial input length and six-byte prefix if recovery does not
 match. The hypothesis comes from the owner's 22-byte receive / zero-byte
 send timeout; real hardware verification is still required.
+
+Version 0.2.3 follows pilot-link net_rx() headerless first-packet handling
+for Sony TJ devices. The observed first input is 22 bytes starting 90 01;
+recognize its length and opcode rather than requiring all fields to match a
+sample capture. Preserve all original bytes. Normal frames pass unchanged.
+Reference: https://github.com/jichu4n/pilot-link/blob/master/libpisock/net.c
+Hardware confirmation of the recovered handshake is pending.

@@ -70,7 +70,7 @@ test('default timer clock preserves browser Window receiver',async()=>{
 
 const repair=makePalmSession.createInitialFrameRepair;
 const wakeup=Buffer.from([0x90,1,0,0,0,0,0,0,0,0x20,0,0,0,8,1,0,0,0,0,0,0,0]);
-test('exact headerless Sony initial wakeup gains a valid NetSync frame',()=>{
+test('headerless Sony initial wakeup gains a valid NetSync frame',()=>{
   const logs=[];const fix=repair(true,m=>logs.push(m));
   const framed=fix(wakeup);
   assert.equal(framed.length,28);assert.deepEqual([...framed.slice(0,6)],[1,1,0,0,0,22]);
@@ -84,9 +84,23 @@ test('normal and fragmented NetSync frames are passed through unchanged',()=>{
   const framed=Buffer.concat([header,wakeup]);assert.equal(repair(true,()=>{})(framed),framed);
 });
 test('unknown payloads, non-Sony devices and empty input are not changed',()=>{
-  const other=Buffer.from(wakeup);other[21]=7;
+  const other=Buffer.from(wakeup);other[0]=0x91;
   assert.equal(repair(true,()=>{})(other),other);
   assert.equal(repair(false,()=>{})(wakeup),wakeup);
   const fix=repair(true,()=>{});assert.equal(fix(null),null);
   assert.equal(fix(Buffer.alloc(0)).length,0);assert.equal(fix(wakeup).length,28);
+});
+
+test('Sony wakeup with variable fields is preserved and framed',()=>{
+  const actual=Buffer.from(wakeup);
+  actual[9]=0x21;actual[20]=0x7f;
+  const result=repair(true,()=>{})(actual);
+  assert.deepEqual([...result.slice(0,6)],[1,1,0,0,0,22]);
+  assert.deepEqual([...result.slice(6)],[...actual]);
+});
+test('incorrect length or second opcode is not repaired',()=>{
+  const wrong=Buffer.from(wakeup);wrong[1]=2;
+  assert.equal(repair(true,()=>{})(wrong),wrong);
+  const short=wakeup.slice(0,21);
+  assert.equal(repair(true,()=>{})(short),short);
 });
