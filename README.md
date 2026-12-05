@@ -81,6 +81,19 @@ Variables, imports, and functions remain available between commands in the same 
 
 Use `help('modules')` to discover available modules, `help(object)` to inspect an object, or `dir(object)` to list its attributes. Enter `exit()` or `quit()` as a standalone command to close the console.
 
+### Pull-down menus
+
+Open the native Palm menu using the Menu silkscreen button, or tap the form title on supported Palm OS versions. All existing buttons remain available.
+
+| Screen | Menu commands |
+| --- | --- |
+| Console | Python: Execute, Load Program, Reset Session, Done; View: Keyboard, Scroll Up/Down; Help: Python Help |
+| Program browser | Program: Run, View Code, Done; View: Previous/Next Page |
+| Source viewer | View: Scroll Up/Down, Done |
+| Python application screen | Screen: Up, Down, Left, Right (when keypad is enabled), Done |
+
+Console menu shortcuts use the Palm command stroke followed by E (Execute), L (Load), K (Keyboard) or H (Help). Menus use the same actions as the buttons, preserving the current Python session unless Reset or Done is selected. Interactive screen programs pause their timed input while the menu obscures the screen. Device verification of the new menus is pending.
+
 ## Writing and running programs from Memo Pad
 
 **Memo Pad is your Python program library.** You can write and edit scripts using Palm OS's built-in Memo Pad, then run them from PalmPy without installing another application or converting them to PRCs.

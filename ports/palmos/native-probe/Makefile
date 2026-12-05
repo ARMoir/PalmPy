@@ -72,7 +72,7 @@ EXAMPLES_DIR = ../examples
 EXAMPLES_HEADER = $(BUILD)/editor/examples_source.h
 include $(EXAMPLES_DIR)/embed.mk
 
-$(BUILD)/editor/boot.elf: boot.c editor.h console.h library.h examples_ui.h screen_keys.h $(EXAMPLES_HEADER) call_payload.S boot.ld payload.h Makefile | $(BUILD)/editor
+$(BUILD)/editor/boot.elf: boot.c editor.h console.h library.h examples_ui.h screen_keys.h menu_actions.h $(EXAMPLES_HEADER) call_payload.S boot.ld payload.h Makefile | $(BUILD)/editor
 	$(CC) $(CFLAGS) $(SDK_FLAGS) -I$(BUILD)/editor -DPALMPY_RUNTIME -DPALMPY_EDITOR -mshort -fshort-enums -mpcrel -fpic \
 		-nostdlib -Wl,-T,boot.ld -o "$@" boot.c call_payload.S
 

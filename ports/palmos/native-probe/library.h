@@ -133,8 +133,9 @@ static Boolean view_program(FormPtr parent, const Char *source) {
         EvtGetEvent(&event, evtWaitForever);
         if (event.eType == appStopEvent) { stop = true; break; }
         if (SysHandleEvent(&event)) continue;
-        if (event.eType == ctlSelectEvent) {
-            UInt16 id = event.data.ctlSelect.controlID;
+        if (palmpy_menu_event(&event)) continue;
+        UInt16 id = palmpy_action_id(&event, CODE_FORM);
+        if (id) {
             if (id == CODE_DONE) break;
             if (id == CODE_UP || id == CODE_DOWN) {
                 scroll_field(field, id == CODE_UP ? winUp : winDown);
@@ -192,8 +193,9 @@ static Boolean palmpy_library(FormPtr parent, struct library_selection *selectio
         EvtGetEvent(&event, evtWaitForever);
         if (event.eType == appStopEvent) { stop = true; break; }
         if (SysHandleEvent(&event)) continue;
-        if (event.eType == ctlSelectEvent) {
-            UInt16 id = event.data.ctlSelect.controlID;
+        if (palmpy_menu_event(&event)) continue;
+        UInt16 id = palmpy_action_id(&event, LIB_FORM);
+        if (id) {
             if (id == LIB_DONE) break;
             if (id == LIB_PREV || id == LIB_NEXT) {
                 if (id == LIB_PREV && offset >= LIB_MEMOS) offset -= LIB_MEMOS;

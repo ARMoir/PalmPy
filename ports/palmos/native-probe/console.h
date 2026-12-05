@@ -184,13 +184,14 @@ static void palmpy_console(void) {
         EvtGetEvent(&event, evtWaitForever);
         if (event.eType == appStopEvent) break;
         if (SysHandleEvent(&event)) continue;
+        if (palmpy_menu_event(&event)) continue;
         if (event.eType == frmUpdateEvent) {
             FrmDrawForm(form);
             redraw_console(form, input, log, back);
             continue;
         }
-        if (event.eType == ctlSelectEvent) {
-            UInt16 id = event.data.ctlSelect.controlID;
+        UInt16 id = palmpy_action_id(&event, CONSOLE_FORM);
+        if (id) {
             if (id == CONSOLE_DONE) break;
             if (id == CONSOLE_UP || id == CONSOLE_DOWN) {
                 UInt16 total = count_lines(log);

@@ -1,4 +1,5 @@
 /* A cell-based Palm console for Python's curses screen operations. */
+#include "menu_actions.h"
 #define SCREEN_FORM 2300
 #define SCREEN_UP 2301
 #define SCREEN_RIGHT 2304
@@ -67,6 +68,8 @@ static Boolean screen_open(struct palmpy_screen *screen) {
 }
 
 static void screen_refresh(const struct palmpy_screen *screen) {
+    /* Never overwrite the system menu or another active overlay. */
+    if (WinGetActiveWindow() != FrmGetWindowHandle(screen->form)) return;
     RectangleType region;
     RctSetRectangle(&region, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
     WinCopyRectangle(screen->window, FrmGetWindowHandle(screen->form), &region, 0, SCREEN_TOP, winPaint);
@@ -119,12 +122,16 @@ static Int32 screen_getch(struct palmpy_screen *screen, Int32 remaining) {
     UInt16 rate = SysTicksPerSecond();
     UInt16 slice = remaining > 1000 ? 1000 : (remaining > 0 ? (UInt16)remaining : 0);
     UInt32 deadline = TimGetTicks() + screen_ticks(slice, rate);
+    Boolean was_obscured = false;
     for (;;) {
         EventType event;
+        Boolean obscured = WinGetActiveWindow() != FrmGetWindowHandle(screen->form);
+        if (was_obscured && !obscured) deadline = TimGetTicks() + screen_ticks(slice, rate);
+        was_obscured = obscured;
         Int32 wait = (Int32)(deadline - TimGetTicks());
-        EvtGetEvent(&event, remaining < 0 ? evtWaitForever : (wait > 0 ? wait : 0));
+        EvtGetEvent(&event, obscured || remaining < 0 ? evtWaitForever : (wait > 0 ? wait : 0));
         if (event.eType == nilEvent) {
-            if (remaining < 0) {
+            if (remaining < 0 || WinGetActiveWindow() != FrmGetWindowHandle(screen->form)) {
                 continue;
             }
             if (remaining <= slice) {
@@ -140,7 +147,8 @@ static Int32 screen_getch(struct palmpy_screen *screen, Int32 remaining) {
             screen->stopped = true;
             return 'q';
         }
-        if (event.eType == keyDownEvent) {
+        if (event.eType == keyDownEvent && !obscured &&
+                event.data.keyDown.chr != vchrMenu && event.data.keyDown.chr != vchrCommand) {
             Int32 key;
             /* Capture game directions before the OS handles app-launch keys. */
             if (screen_key_event(screen->keypad, event.data.keyDown.chr,
@@ -151,8 +159,9 @@ static Int32 screen_getch(struct palmpy_screen *screen, Int32 remaining) {
         if (SysHandleEvent(&event)) {
             continue;
         }
-        if (event.eType == ctlSelectEvent) {
-            UInt16 id = event.data.ctlSelect.controlID;
+        if (palmpy_menu_event(&event)) continue;
+        UInt16 id = palmpy_action_id(&event, SCREEN_FORM);
+        if (id) {
             if (id == SCREEN_DONE) {
                 return 'q';
             }
@@ -166,8 +175,10 @@ static Int32 screen_getch(struct palmpy_screen *screen, Int32 remaining) {
             }
         }
         if (event.eType == frmUpdateEvent) {
-            FrmDrawForm(screen->form);
-            screen_refresh(screen);
+            if (WinGetActiveWindow() == FrmGetWindowHandle(screen->form)) {
+                FrmDrawForm(screen->form);
+                screen_refresh(screen);
+            }
         } else {
             FrmHandleEvent(screen->form, &event);
         }
