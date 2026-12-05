@@ -67,3 +67,26 @@ test('default timer clock preserves browser Window receiver',async()=>{
   assert.equal(await session.bounded(Promise.resolve('ok'),100,'test'),'ok');
   await assert.rejects(session.bounded(new Promise(()=>{}),1,'test'),/test timed out/);
 });
+
+const repair=makePalmSession.createInitialFrameRepair;
+const wakeup=Buffer.from([0x90,1,0,0,0,0,0,0,0,0x20,0,0,0,8,1,0,0,0,0,0,0,0]);
+test('exact headerless Sony initial wakeup gains a valid NetSync frame',()=>{
+  const logs=[];const fix=repair(true,m=>logs.push(m));
+  const framed=fix(wakeup);
+  assert.equal(framed.length,28);assert.deepEqual([...framed.slice(0,6)],[1,1,0,0,0,22]);
+  assert.deepEqual([...framed.slice(6)],[...wakeup]);assert.equal(logs.length,1);
+  assert.equal(fix(wakeup),wakeup);
+});
+test('normal and fragmented NetSync frames are passed through unchanged',()=>{
+  const header=Buffer.from([1,1,0,0,0,22]);
+  const fix=repair(true,()=>{});
+  assert.equal(fix(header),header);assert.equal(fix(wakeup),wakeup);
+  const framed=Buffer.concat([header,wakeup]);assert.equal(repair(true,()=>{})(framed),framed);
+});
+test('unknown payloads, non-Sony devices and empty input are not changed',()=>{
+  const other=Buffer.from(wakeup);other[21]=7;
+  assert.equal(repair(true,()=>{})(other),other);
+  assert.equal(repair(false,()=>{})(wakeup),wakeup);
+  const fix=repair(true,()=>{});assert.equal(fix(null),null);
+  assert.equal(fix(Buffer.alloc(0)).length,0);assert.equal(fix(wakeup).length,28);
+});

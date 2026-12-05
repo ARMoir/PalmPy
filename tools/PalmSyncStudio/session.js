@@ -1,5 +1,27 @@
 'use strict';
 // One-shot browser USB lifecycle. Protocol and database I/O remain upstream palm-sync.
+// Upstream NetSyncConnection expects a six-byte frame header before this
+// exact 22-byte wakeup request. Some Sony TJ USB sessions appear to lose
+// the header. Recover only an exact match at the beginning of a session.
+// Reference: palm-sync src/protocols/sync-connections.ts,
+// NET_SYNC_HANDSHAKE_REQUEST_1 and net-sync-protocol.ts.
+function createInitialFrameRepair(enabled,log){
+  const wakeup=[0x90,0x01,0,0,0,0,0,0,0,0x20,0,0,0,0x08,0x01,0,0,0,0,0,0,0];
+  let first=true;
+  return chunk=>{
+    if(!enabled||!first||!chunk||!chunk.length)return chunk;
+    first=false;
+    if(chunk.length===wakeup.length&&wakeup.every((byte,i)=>chunk[i]===byte)){
+      // Preserve the upstream Buffer type, including browserified Buffer.
+      const frame=chunk.constructor.from([1,1,0,0,0,wakeup.length,...wakeup]);
+      log('Recovered missing six-byte NetSync header on exact initial wakeup request.');
+      return frame;
+    }
+    const prefix=Array.from(chunk.slice(0,6),byte=>byte.toString(16).padStart(2,'0')).join(' ');
+    log('Initial USB input: '+chunk.length+' bytes; first bytes: '+prefix);
+    return chunk;
+  };
+}
 // Browser timer methods require their native Window receiver. Do not store
 // unbound setTimeout/clearTimeout methods on the injectable clock object.
 function makePalmSession(api,log,clock={
@@ -54,7 +76,11 @@ function makePalmSession(api,log,clock={
       abortCheck(signal);
       // The upstream _write does not catch a rejected transferOut promise.
       // Keep its read path, but report write failures through the stream callback.
+      const repairFirstFrame=createInitialFrameRepair(id==='054c:0169'&&cfg.protocolStackType==='netSync',log);
       class SafeUsbStream extends api.UsbConnectionStream {
+        push(chunk,encoding){
+          return super.push(repairFirstFrame(chunk),encoding);
+        }
         _write(chunk,encoding,callback){
           if(signal.aborted||closing){callback(Error('Connection cancelled'));return;}
           Promise.resolve().then(()=>{
@@ -66,7 +92,7 @@ function makePalmSession(api,log,clock={
         }
       }
       stream=new SafeUsbStream(device,endpoints);
-      stream.on('error',e=>log('USB stream: '+describe(e)));
+      stream.on('error',e=>{if(!closing)log('USB stream: '+describe(e));});
       connection=new helper.USB_PROTOCOL_STACKS[cfg.protocolStackType](stream);
       stage('handshake','USB opened. Waiting for HotSync handshake.');
       const handshakeStart=Date.now();
@@ -131,5 +157,5 @@ function makePalmSession(api,log,clock={
   }
   return {run,bounded};
 }
-if(typeof module!=='undefined')module.exports=makePalmSession;
+if(typeof module!=='undefined'){module.exports=makePalmSession;module.exports.createInitialFrameRepair=createInitialFrameRepair;}
 else window.makePalmSession=makePalmSession;

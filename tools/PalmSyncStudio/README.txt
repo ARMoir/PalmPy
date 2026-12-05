@@ -1,4 +1,4 @@
-PALMSYNC STUDIO - preview 0.2.1
+PALMSYNC STUDIO - preview 0.2.2
 
 WINDOWS USB DRIVER SETUP (ONE TIME)
 
@@ -89,3 +89,10 @@ write is not retried automatically because a database may be incomplete.
 
 Version 0.2.1 fixes browser timer receiver binding ('Illegal invocation')
 when opening USB. Close the old tab, update the source, and restart Start.cmd.
+
+Version 0.2.2 adds experimental Sony TJ (054c:0169) initial NetSync wakeup
+recovery: only an exact 22-byte headerless first handshake request is
+reframed. Normal frames and fragmented headers pass through unchanged.
+Logs show the initial input length and six-byte prefix if recovery does not
+match. The hypothesis comes from the owner's 22-byte receive / zero-byte
+send timeout; real hardware verification is still required.
