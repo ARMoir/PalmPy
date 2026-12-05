@@ -14,7 +14,7 @@ function makePalmSession(api,log,clock={set:setTimeout,clear:clearTimeout}) {
   const abortCheck=signal=>{if(signal.aborted)throw Error('Connection cancelled');};
   const describe=e=>e?.message||String(e);
   async function run(device,operation,signal,onStage) {
-    let stream=null,connection=null,setup=null,setupDone=true,phase='opening',started=false,result=null,error=null,cleanupOK=true,acknowledged=false;
+    let stream=null,connection=null,setup=null,setupDone=true,phase='opening',started=false,result=null,error=null,cleanupOK=true,acknowledged=false,closing=false,requestsAllowed=false;
     const stage=(name,detail)=>{phase=name;onStage(name,detail);log(detail);};
     const initialize=async(fn,label)=>{
       abortCheck(signal);setupDone=false;
@@ -51,8 +51,11 @@ function makePalmSession(api,log,clock={set:setTimeout,clear:clearTimeout}) {
       // Keep its read path, but report write failures through the stream callback.
       class SafeUsbStream extends api.UsbConnectionStream {
         _write(chunk,encoding,callback){
-          if(signal.aborted){callback(Error('Connection cancelled'));return;}
-          Promise.resolve().then(()=>device.transferOut(endpoints.outEndpoint,chunk.buffer.slice(chunk.byteOffset,chunk.byteOffset+chunk.byteLength))).then(r=>{
+          if(signal.aborted||closing){callback(Error('Connection cancelled'));return;}
+          Promise.resolve().then(()=>{
+            if(signal.aborted||closing)throw Error('Connection cancelled');
+            return device.transferOut(endpoints.outEndpoint,chunk.buffer.slice(chunk.byteOffset,chunk.byteOffset+chunk.byteLength));
+          }).then(r=>{
             if(r.status!=='ok')callback(Error('USB write failed: '+r.status));else callback(null);
           },callback);
         }
@@ -69,12 +72,13 @@ function makePalmSession(api,log,clock={set:setTimeout,clear:clearTimeout}) {
       abortCheck(signal);
       // Never allow late continuations from a cancelled operation to issue new DLP requests.
       const execute=connection.dlpConnection.execute.bind(connection.dlpConnection);
-      connection.dlpConnection.execute=(...args)=>{abortCheck(signal);return execute(...args);};
+      requestsAllowed=true;
+      connection.dlpConnection.execute=(...args)=>{abortCheck(signal);if(!requestsAllowed)throw Error('HotSync session closed');return execute(...args);};
       started=true;
       stage('transfer','HotSync handshake and session startup completed.');
       try{result=await bounded(operation(connection.dlpConnection),30*60*1000,'Transfer',signal);}
       catch(e){error=e;log('Transfer error: '+describe(e));}
-      if(!signal.aborted){
+      if(!signal.aborted&&error?.message!=='Transfer timed out'){
         stage('finishing','Waiting for Palm to acknowledge end of HotSync');
         try{await bounded(connection.end(),15000,'End of HotSync',signal);acknowledged=true;log('End of HotSync acknowledged.');}
         catch(e){error=error||e;log(describe(e));}
@@ -88,6 +92,7 @@ function makePalmSession(api,log,clock={set:setTimeout,clear:clearTimeout}) {
       }
       // Abort the stream first and close only the device selected for this session.
       // close() releases claimed interfaces and cancels pending WebUSB transfers.
+      requestsAllowed=false;closing=true;
       stage('cleanup','Closing USB session');
       if(stream){try{stream.destroy();}catch(e){log('Stream close: '+describe(e));}}
       if(!setupDone){
