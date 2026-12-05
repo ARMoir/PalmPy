@@ -18,6 +18,10 @@ The application includes both monochrome and color Python-style launcher icons. 
 
 The primary tested device is the **TRGpro 8022A (DragonBall EZ, Palm OS 3.5)**. Other classic 68K Palm OS devices may work, subject to available dynamic memory and OS support; they are not all tested. Palm OS 3.1 or later is recommended for the storage-backed executable loader. If upgrading from an older experimental version, the new PRC replaces PalmPyEditor (creator ID PyEd). The old runtime diagnostic (creator PyPy) can be removed separately.
 
+## Windows 11 USB installation: PalmSync Studio
+
+[**PalmSync Studio**](tools/PalmSyncStudio/) is an optional local browser-based PRC/PDB installer, database browser and backup utility. It uses WebUSB and the upstream [palm-sync](https://github.com/jichu4n/palm-sync) engine rather than WSL or native libusb. Real-device testing on the Sony CLIÉ PEG-TJ37 confirmed a 62-database listing, successful PalmPy installation and application launch. See the [setup instructions](tools/PalmSyncStudio/README.txt) for Node.js, browser and WinUSB prerequisites, and the known consecutive-session workaround. The utility is independent of PalmPy.prc and can also install other Palm OS applications.
+
 ## Your first Python session
 
 PalmPy opens directly to the Python console. Enter a command at the `>>>` prompt using Graffiti, the **ABC** button above the scroll controls to open the native Palm OS keyboard, or a compatible physical keyboard. Tap **Done** in the system keyboard dialog to return to the prompt, then tap **Exec**.
