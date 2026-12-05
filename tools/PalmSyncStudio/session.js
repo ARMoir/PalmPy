@@ -1,6 +1,11 @@
 'use strict';
 // One-shot browser USB lifecycle. Protocol and database I/O remain upstream palm-sync.
-function makePalmSession(api,log,clock={set:setTimeout,clear:clearTimeout}) {
+// Browser timer methods require their native Window receiver. Do not store
+// unbound setTimeout/clearTimeout methods on the injectable clock object.
+function makePalmSession(api,log,clock={
+  set:(fn,ms)=>globalThis.setTimeout(fn,ms),
+  clear:id=>globalThis.clearTimeout(id)
+}) {
   function bounded(p,ms,label,signal) {
     return new Promise((resolve,reject)=>{
       let finished=false,timer;

@@ -1,4 +1,4 @@
-PALMSYNC STUDIO - preview 0.2
+PALMSYNC STUDIO - preview 0.2.1
 
 WINDOWS USB DRIVER SETUP (ONE TIME)
 
@@ -86,3 +86,6 @@ Successful requests start a fresh deadline; a silent database operation
 stops the connection, skips further commands and closes USB. A separate
 30-minute total operation limit remains as a final safeguard. A timed-out
 write is not retried automatically because a database may be incomplete.
+
+Version 0.2.1 fixes browser timer receiver binding ('Illegal invocation')
+when opening USB. Close the old tab, update the source, and restart Start.cmd.

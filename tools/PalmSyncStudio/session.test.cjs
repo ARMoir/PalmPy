@@ -42,3 +42,28 @@ test('a caught command timeout cannot permit another DLP command or report succe
   assert.ok(!r.acknowledged&&!f.calls.includes('end'));
   f.resolveCommand();
 });
+
+// Node's native timers accept arbitrary receivers, unlike browser timers.
+// Simulate a brand-checked browser timer in a separate global context.
+test('default timer clock preserves browser Window receiver',async()=>{
+  const vm=require('node:vm');
+  const fs=require('node:fs');
+  const source=fs.readFileSync(require.resolve('./session.js'),'utf8');
+  const context=vm.createContext({module:{exports:{}},setTimeoutHost:setTimeout,clearTimeoutHost:clearTimeout});
+  vm.runInContext(`
+    globalThis.setTimeout=function(fn,ms){
+      'use strict';
+      if(this!==globalThis)throw new TypeError('Illegal invocation');
+      return setTimeoutHost(fn,ms);
+    };
+    globalThis.clearTimeout=function(id){
+      'use strict';
+      if(this!==globalThis)throw new TypeError('Illegal invocation');
+      return clearTimeoutHost(id);
+    };
+  `,context);
+  vm.runInContext(source,context);
+  const session=context.module.exports({},()=>{});
+  assert.equal(await session.bounded(Promise.resolve('ok'),100,'test'),'ok');
+  await assert.rejects(session.bounded(new Promise(()=>{}),1,'test'),/test timed out/);
+});
