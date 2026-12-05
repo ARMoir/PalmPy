@@ -37,9 +37,28 @@ If upgrading from an older experimental version, the new PRC replaces PalmPyEdit
 
 [**PalmSync Studio**](tools/PalmSyncStudio/) is an optional desktop companion for installing PRC applications and PDB databases over USB using a local browser interface. It uses WebUSB and the upstream [palm-sync](https://github.com/jichu4n/palm-sync) engine, avoiding WSL and the native Node.js libusb transport. Palm data stays local. The utility is independent of PalmPy and can also install other Palm OS software.
 
-**Quick start (Windows 11):**
+### WinUSB driver setup (Windows)
 
-1. Follow the [setup instructions](tools/PalmSyncStudio/README.txt) to prepare Node.js, the palm-sync source checkout, and a compatible WinUSB driver.
+WinUSB is a Microsoft USB driver already included in Windows 10/11. For older Palm USB devices, you may need to associate the handheld's HotSync USB interface with WinUSB before Chrome or Edge can access it through WebUSB.
+
+Use [Zadig (official download)](https://zadig.akeo.ie/) to install that driver association. No separate WinUSB download or Windows SDK is required.
+
+1. Close Palm Desktop/HotSync Manager and any other USB tools using the handheld.
+2. Connect the Palm with its USB sync cable or cradle and start HotSync so its USB device is visible to Windows.
+3. Run Zadig, approving its administrator prompt. Select **Options > List All Devices** if the Palm is not shown.
+4. Select only the Palm/Sony CLIÉ HotSync device or its correct USB interface. Verify the name and USB hardware ID in Device Manager if unsure. The tested Sony CLIÉ TJ-series device appeared as **Sony TJ**, USB VID:PID **054C:0169**; other models may have different IDs.
+5. If the current driver is already WinUSB, leave it alone. Otherwise select **WinUSB** as the target driver (not libusbK or libusb-win32), then click **Install Driver** or **Replace Driver**.
+6. Close Zadig, reconnect the Palm if needed, and initiate a fresh HotSync session for PalmSync Studio.
+
+**Caution:** Do not replace drivers for unrelated USB devices, hubs, keyboards or mice. Replacing the Palm's legacy USB driver can prevent older HotSync software from using that connection. If you need the original software again, use Device Manager's driver rollback option where available, or reinstall its original compatible driver.
+
+If the Palm disappears before driver installation, initiate HotSync again. If Chrome/Edge cannot open the USB device, check the assigned driver in Device Manager and close other USB sessions. These driver instructions apply to USB HotSync, not serial-only cradles.
+
+References: [Zadig usage guide](https://github.com/pbatard/libwdi/wiki/Zadig) · [Microsoft WinUSB documentation](https://learn.microsoft.com/en-us/windows-hardware/drivers/usbcon/introduction-to-winusb-for-developers).
+
+### Quick start (Windows 11)
+
+1. Follow the [setup instructions](tools/PalmSyncStudio/README.txt) to prepare Node.js and the palm-sync source checkout, and complete the [WinUSB driver setup](#winusb-driver-setup-windows) above if necessary.
 2. Close other HotSync/USB sessions, then run `Start.cmd` from the PalmSyncStudio directory. Keep its console window open.
 3. Open the local interface in Edge or Chrome. Select `PalmPy.prc` under **Install files**.
 4. Initiate HotSync on the handheld, click **Install on Palm**, and choose the device in the browser USB picker.

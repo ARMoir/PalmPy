@@ -1,5 +1,37 @@
 PALMSYNC STUDIO - preview 0.1
 
+WINDOWS USB DRIVER SETUP (ONE TIME)
+
+WinUSB is included with Windows 10/11. Use Zadig to associate the Palm's
+USB HotSync interface with it if the browser cannot access the device.
+
+Official Zadig download: https://zadig.akeo.ie/
+Zadig usage: https://github.com/pbatard/libwdi/wiki/Zadig
+Microsoft WinUSB documentation:
+https://learn.microsoft.com/en-us/windows-hardware/drivers/usbcon/introduction-to-winusb-for-developers
+
+1. Close legacy HotSync Manager and other USB tools.
+2. Connect the Palm using a USB data/sync cable or cradle. Start HotSync
+   to make its USB interface visible.
+3. Run Zadig with administrator approval. Use Options > List All Devices
+   if necessary.
+4. Select ONLY the Palm/Sony HotSync device or its correct interface.
+   The tested Sony TJ-series device appeared as Sony TJ (054C:0169).
+   Other devices can have different USB IDs. Confirm in Device Manager
+   if uncertain; do not change unrelated devices or USB hubs.
+5. If WinUSB is already assigned, skip the change. Otherwise select
+   WinUSB (not libusbK or libusb-win32) as the target and choose
+   Install Driver or Replace Driver.
+6. Close Zadig and start a fresh HotSync session for PalmSync Studio.
+
+If the device vanishes, start HotSync again. Verify the driver in Device
+Manager if WebUSB cannot open it. Replacing a legacy Palm USB driver may
+break old HotSync software; use driver rollback if available or reinstall
+the original compatible driver to restore it. Serial-only cradles are not
+covered by these WebUSB instructions.
+
+STARTING PALMSYNC STUDIO
+
 1. Extract the ZIP to a normal folder (do not launch from inside the ZIP).
 2. Close old browser HotSync demos, Node HotSync sessions, and usbipd attach.
 3. Double-click Start.cmd. It uses the existing Node.js and palm-sync source
