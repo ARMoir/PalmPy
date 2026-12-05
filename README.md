@@ -20,7 +20,7 @@ The primary tested device is the **TRGpro 8022A (DragonBall EZ, Palm OS 3.5)**. 
 
 ## Your first Python session
 
-PalmPy opens directly to the Python console. Enter a command at the `>>>` prompt using Graffiti, the Palm on-screen keyboard, or a compatible keyboard, then tap **Exec**.
+PalmPy opens directly to the Python console. Enter a command at the `>>>` prompt using Graffiti, the **ABC** button above the scroll controls to open the native Palm OS keyboard, or a compatible physical keyboard. Tap **Done** in the system keyboard dialog to return to the prompt, then tap **Exec**.
 
 Try these commands one at a time:
 
@@ -45,6 +45,7 @@ Variables, imports, and functions remain available between commands in the same 
 | **Help** | Displays the built-in Python help. |
 | **Reset** | Clears the interpreter session and transcript. |
 | **Done** | Closes PalmPy. |
+| **ABC** | Opens the native Palm OS keyboard for the current command; returns from scrollback to the live prompt first. |
 | **+ / -** | Scrolls backward and forward through console output; return to the bottom to enter more commands. |
 
 Use `help('modules')` to discover available modules, `help(object)` to inspect an object, or `dir(object)` to list its attributes. Enter `exit()` or `quit()` as a standalone command to close the console.

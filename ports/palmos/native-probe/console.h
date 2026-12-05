@@ -1,4 +1,5 @@
 /* Persistent interpreter; relocated banks stay allocated until Done or Reset. */
+#include <Keyboard.h>
 #define CONSOLE_FORM 2200
 #define CONSOLE_INPUT 2202
 #define CONSOLE_EXEC 2203
@@ -8,6 +9,7 @@
 #define CONSOLE_DOWN 2207
 #define CONSOLE_HELP 2208
 #define CONSOLE_LOAD 2209
+#define CONSOLE_KEYBOARD 2210
 #define CONSOLE_CAP 4096
 #define COMMAND_CAP 512
 static UInt32 session_call(probe_entry_t entry, UInt32 mode, const char *source, char *output) {
@@ -45,7 +47,7 @@ static void log_append(char *log, const char *text) {
  * the actual prompt. Only the current command is editable. */
 #define LOG_X 2
 #define LOG_Y 15
-#define LOG_WIDTH 141
+#define LOG_WIDTH 135
 #define LOG_BOTTOM 107
 
 static UInt16 next_line(const Char *p, UInt16 *draw) {
@@ -195,6 +197,19 @@ static void palmpy_console(void) {
                 if (id == CONSOLE_UP) {
                     if (back + 1 < total) ++back;
                 } else if (back) --back;
+                redraw_console(form, input, log, back);
+                continue;
+            }
+            if (id == CONSOLE_KEYBOARD) {
+                /* The system keyboard edits the currently focused field.
+                 * Return from scrollback before opening it, without resetting
+                 * the interpreter or replacing the pending command. */
+                if (back) {
+                    back = 0;
+                    redraw_console(form, input, log, back);
+                }
+                FrmSetFocus(form, FrmGetObjectIndex(form, CONSOLE_INPUT));
+                SysKeyboardDialog(kbdDefault);
                 redraw_console(form, input, log, back);
                 continue;
             }
