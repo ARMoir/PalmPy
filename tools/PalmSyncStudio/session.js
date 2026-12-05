@@ -14,7 +14,7 @@ function makePalmSession(api,log,clock={set:setTimeout,clear:clearTimeout}) {
   const abortCheck=signal=>{if(signal.aborted)throw Error('Connection cancelled');};
   const describe=e=>e?.message||String(e);
   async function run(device,operation,signal,onStage) {
-    let stream=null,connection=null,setup=null,setupDone=true,phase='opening',started=false,result=null,error=null,cleanupOK=true,acknowledged=false,closing=false,requestsAllowed=false;
+    let stream=null,connection=null,setup=null,setupDone=true,phase='opening',started=false,result=null,error=null,cleanupOK=true,acknowledged=false,closing=false,requestsAllowed=false,transportFault=null;
     const stage=(name,detail)=>{phase=name;onStage(name,detail);log(detail);};
     const initialize=async(fn,label)=>{
       abortCheck(signal);setupDone=false;
@@ -73,12 +73,31 @@ function makePalmSession(api,log,clock={set:setTimeout,clear:clearTimeout}) {
       // Never allow late continuations from a cancelled operation to issue new DLP requests.
       const execute=connection.dlpConnection.execute.bind(connection.dlpConnection);
       requestsAllowed=true;
-      connection.dlpConnection.execute=(...args)=>{abortCheck(signal);if(!requestsAllowed)throw Error('HotSync session closed');return execute(...args);};
+      connection.dlpConnection.execute=async (...args)=>{
+        abortCheck(signal);
+        if(transportFault)throw transportFault;
+        if(!requestsAllowed)throw Error('HotSync session closed');
+        const name=args[0]?.constructor?.name||'DLP command';
+        try {
+          // Every acknowledged DLP command starts a new inactivity deadline.
+          // A large install or backup can continue while replies are arriving.
+          return await bounded(execute(...args),15000,name,signal);
+        }catch(e){
+          if(signal.aborted||e.message===name+' timed out'){
+            transportFault=e;
+            requestsAllowed=false;
+            closing=true;
+            log('DLP transport stopped: '+describe(e));
+          }
+          throw e;
+        }
+      };
       started=true;
       stage('transfer','HotSync handshake and session startup completed.');
       try{result=await bounded(operation(connection.dlpConnection),30*60*1000,'Transfer',signal);}
       catch(e){error=e;log('Transfer error: '+describe(e));}
-      if(!signal.aborted&&error?.message!=='Transfer timed out'){
+      if(transportFault){error=error||transportFault;}
+      if(!signal.aborted&&!transportFault&&error?.message!=='Transfer timed out'){
         stage('finishing','Waiting for Palm to acknowledge end of HotSync');
         try{await bounded(connection.end(),15000,'End of HotSync',signal);acknowledged=true;log('End of HotSync acknowledged.');}
         catch(e){error=error||e;log(describe(e));}

@@ -25,7 +25,7 @@ async function pickPalm(s){
   }
   const until=Date.now()+30000;
   while(Date.now()<until&&!s.controller.signal.aborted){
-    const devices=await navigator.usb.getDevices();
+    const devices=await makePalmSession(engine.api,log).bounded(navigator.usb.getDevices(),5000,'USB enumeration',s.controller.signal);
     const matches=devices.filter(d=>sameDevice(d,preferred));
     if(detachmentRequired){
       if(!devices.some(d=>sameDevice(d,detachmentRequired)))detachmentRequired=null;
@@ -57,7 +57,7 @@ function start(label,operation){
         if(!outcome.started){
           if(device.vendorId===0x054c&&device.productId===0x0169){
             detachmentRequired=keyOf(device);
-            try{if(!(await navigator.usb.getDevices()).some(d=>sameDevice(d,detachmentRequired)))detachmentRequired=null;}catch{}
+            try{if(!(await runner.bounded(navigator.usb.getDevices(),5000,'USB disconnect check')).some(d=>sameDevice(d,detachmentRequired)))detachmentRequired=null;}catch{}
           }
           lastAttempt={label,operation};
           status('Ready to retry','Cancel HotSync on the Palm, click Retry, then start a fresh HotSync. Your selected files are retained.');

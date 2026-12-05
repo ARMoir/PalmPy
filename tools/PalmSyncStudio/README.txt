@@ -80,3 +80,9 @@ confirmed on the Sony TJ37 by the owner. Other devices remain untested.
 Version 0.2 diagnostics report connection phases and handshake byte counts,
 not raw Palm database records. No driver changes are needed after a successful
 USB open and claim. Run node --test session.test.cjs for mock lifecycle tests.
+
+Transfer watchdog: every DLP request has a 15-second response deadline.
+Successful requests start a fresh deadline; a silent database operation
+stops the connection, skips further commands and closes USB. A separate
+30-minute total operation limit remains as a final safeguard. A timed-out
+write is not retried automatically because a database may be incomplete.
