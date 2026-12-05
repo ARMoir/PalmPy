@@ -1,10 +1,23 @@
 # PalmPy
 
-**Python 3 for classic Palm OS.** PalmPy brings MicroPython 1.29.0 to Motorola 68000-compatible Palm handhelds, with a native interactive console, Python programs stored in Memo Pad, and built-in applications.
+**Python 3 for Palm OS.** PalmPy brings MicroPython 1.29.0 to classic 68K handhelds and compatible later Palm OS devices. Write and run Python directly on the handheld, with an interactive console, native on-screen keyboard, reusable Memo Pad scripts, and built-in applications. Tested on both the TRGpro and Sony CLIÉ PEG-TJ37.
 
 Write a quick calculation with Graffiti, keep a collection of reusable Python scripts in your memos, or explore Python right on your handheld. No desktop Python installation, network connection, or additional Palm libraries are required to run PalmPy.
 
 [![PalmPy build](https://github.com/ARMoir/PalmPy/actions/workflows/palmpy-smoke.yml/badge.svg?branch=master)](https://github.com/ARMoir/PalmPy/actions/workflows/palmpy-smoke.yml)
+
+**[Download PalmPy.prc](https://github.com/ARMoir/PalmPy/releases/latest/download/PalmPy.prc)** · [Getting started](#your-first-python-session) · [Memo Pad programming](#writing-and-running-programs-from-memo-pad) · [Supported modules](#python-features-and-modules) · [PalmSync Studio](#windows-11-usb-installation-palmsync-studio)
+
+## Features at a glance
+
+- **Interactive Python 3 console:** persistent variables and imports, inline output and tracebacks, scrollback, built-in help, and session reset.
+- **Palm-friendly input:** Graffiti, ABC button for the native Palm keyboard, compatible physical keyboards, and hardware direction keys for keypad-enabled screen programs.
+- **Memo Pad programming:** create scripts as ordinary memos, browse them with Load, inspect their source with View Code, and run them without converting them to PRCs.
+- **Numerical computing:** double-precision floating-point arithmetic, `math`, `cmath`, arbitrary-precision integers, complex numbers, JSON and random-number functions.
+- **Native services:** current local date/time, a lightweight `curses` screen and input API, garbage collection, and storage-backed executable loading for low-memory devices.
+- **Built-in apps:** Clock and Snake, with readable Python source and a shared CPython-compatible application design.
+- **One PRC:** adaptive monochrome, grayscale and color launcher icons, bundled modules, and no separate runtime or editor installation.
+- **Optional desktop companion:** PalmSync Studio for local USB application/database transfer on modern Windows.
 
 ## Download and install
 
@@ -16,11 +29,25 @@ Write a quick calculation with Graffiti, keep a collection of reusable Python sc
 
 The application includes both monochrome and color Python-style launcher icons. No separate runtime, editor, or module package is needed.
 
-The primary tested device is the **TRGpro 8022A (DragonBall EZ, Palm OS 3.5)**. Other classic 68K Palm OS devices may work, subject to available dynamic memory and OS support; they are not all tested. Palm OS 3.1 or later is recommended for the storage-backed executable loader. If upgrading from an older experimental version, the new PRC replaces PalmPyEditor (creator ID PyEd). The old runtime diagnostic (creator PyPy) can be removed separately.
+The same application package has been demonstrated on a TRGpro 8022A and a Sony CLIÉ PEG-TJ37. See [tested hardware](#hardware-and-development-status) for the scope of verification. Other compatible Palm OS devices may work, subject to available dynamic memory and OS support. Palm OS 3.1 or later is recommended for the storage-backed executable loader.
+
+If upgrading from an older experimental version, the new PRC replaces PalmPyEditor (creator ID PyEd). The old runtime diagnostic (creator PyPy) can be removed separately. Back up important data before replacing installed databases.
 
 ## Windows 11 USB installation: PalmSync Studio
 
-[**PalmSync Studio**](tools/PalmSyncStudio/) is an optional local browser-based PRC/PDB installer, database browser and backup utility. It uses WebUSB and the upstream [palm-sync](https://github.com/jichu4n/palm-sync) engine rather than WSL or native libusb. Real-device testing on the Sony CLIÉ PEG-TJ37 confirmed a 62-database listing, successful PalmPy installation and application launch. See the [setup instructions](tools/PalmSyncStudio/README.txt) for Node.js, browser and WinUSB prerequisites, and the known consecutive-session workaround. The utility is independent of PalmPy.prc and can also install other Palm OS applications.
+[**PalmSync Studio**](tools/PalmSyncStudio/) is an optional desktop companion for installing PRC applications and PDB databases over USB using a local browser interface. It uses WebUSB and the upstream [palm-sync](https://github.com/jichu4n/palm-sync) engine, avoiding WSL and the native Node.js libusb transport. Palm data stays local. The utility is independent of PalmPy and can also install other Palm OS software.
+
+**Quick start (Windows 11):**
+
+1. Follow the [setup instructions](tools/PalmSyncStudio/README.txt) to prepare Node.js, the palm-sync source checkout, and a compatible WinUSB driver.
+2. Close other HotSync/USB sessions, then run `Start.cmd` from the PalmSyncStudio directory. Keep its console window open.
+3. Open the local interface in Edge or Chrome. Select `PalmPy.prc` under **Install files**.
+4. Initiate HotSync on the handheld, click **Install on Palm**, and choose the device in the browser USB picker.
+5. Once installation completes, open PalmPy on the handheld.
+
+The tool also lists internal databases and offers selected-database ZIP backup. Backups may contain private records; keep them secure. Database replacement is off by default. Enable it only with care, since it deletes the existing copy before writing.
+
+**Verified December 5, 2026:** Windows 11 with WinUSB and browser WebUSB successfully listed 62 internal databases on the Sony CLIÉ PEG-TJ37, installed PalmPy in approximately three seconds, and launched the application. A consecutive HotSync handshake timed out; reset the connection or reopen the page between sessions if needed. Backup and other device combinations are not yet hardware-verified. This is a transfer utility, not a full contacts/calendar synchronization suite or SD card manager.
 
 ## Your first Python session
 
@@ -168,7 +195,7 @@ The [shared module regression](ports/palmos/examples/modtest.py) demonstrates ma
 5.0
 ```
 
-The first two lines and the displayed value of pi have been confirmed on the physical TRGpro. The large-integer and complex-number examples are supported by automated CPU and native runtime tests; these particular console examples have not yet been independently confirmed on the handheld.
+The math import and displayed value of pi have been confirmed on both the physical TRGpro and Sony CLIÉ PEG-TJ37. The large-integer and complex-number examples are supported by automated CPU and native runtime tests; these particular console examples have not yet been independently confirmed on the handhelds.
 
 ## Tips and current limitations
 
@@ -183,7 +210,28 @@ The first two lines and the displayed value of pi have been confirmed on the phy
 
 ## Hardware and development status
 
-The TRGpro has successfully launched PalmPy, executed console commands, displayed exceptions and native help, and exercised garbage collection. On December 4, 2026, real-device testing also confirmed the Python-style monochrome launcher icon and successful `import math` / `print(math.pi)` after the storage-backed loader change. The latest tested build is [build 30](https://github.com/ARMoir/PalmPy/releases/tag/palmpy-build-30-1), with all CI gates passing at that revision. Broader device compatibility and all individual module APIs remain under test.
+PalmPy has now been demonstrated on two generations of Palm handhelds. The interpreter is compiled for the 68000; later ARM-based Palm OS devices can run it through their 68K compatibility environment. This is not a separate native ARM build.
+
+| Device | Environment | Observed on real hardware |
+| --- | --- | --- |
+| **TRGpro 8022A** | DragonBall EZ, Palm OS 3.5, monochrome | Console startup and execution, imports, exceptions, help, garbage collection, `math.pi`, monochrome launcher icon; Clock and Snake rendering and rocker up/down in earlier builds. |
+| **Sony CLIÉ PEG-TJ37** | Later color Palm OS handheld, 68K compatibility environment | WebUSB database listing and PRC installation, successful console launch, correctly aligned prompt, ABC control visible, `import math` and `print(math.pi)` producing `3.141592653589793`. |
+
+The TRGpro math and monochrome icon demonstration was recorded December 4, 2026 ([build 30 CI](https://github.com/ARMoir/PalmPy/actions/runs/47433872645)). The Sony CLIÉ demonstration was recorded December 5, 2026. The ABC keyboard revision and PalmSync Studio addition both passed CI ([keyboard build](https://github.com/ARMoir/PalmPy/actions/runs/47551014163), [PalmSync Studio build](https://github.com/ARMoir/PalmPy/actions/runs/47551926067)).
+
+### Recent milestones
+
+| Progress | Status |
+| --- | --- |
+| Storage-backed executable loader | Confirmed startup and basic math on physical handhelds. |
+| Double-precision math, complex numbers, large integers | CI passed; math import and pi display hardware-confirmed on both devices. |
+| Native ABC keyboard button | Implemented and CI passed; visible on the Sony CLIÉ console. Full keyboard-dialog behavior still needs explicit hardware verification. |
+| Phone Book / To Do as left / right | Implemented in the shared curses keypad handler; host regression and CI passed. Physical retest pending. |
+| Adaptive launcher icons | All bitmap families checked in CI; monochrome appearance confirmed on TRGpro. Color/list variants still need visual verification. |
+| Memo Pad program browser | Implemented; read-only Load, Run, and View Code. Current revision still needs individual hardware verification. |
+| PalmSync Studio | Sony CLIÉ enumeration and installation hardware-confirmed; backup and consecutive-session reliability remain under test. |
+
+Automated tests cover interpreter behavior, native PRC resources, numeric arithmetic, key classification and memory allocation through emulated CPU and modeled Palm traps. Passing CI is not a guarantee of full compatibility with every Palm OS model. The latest successful PRC is always available from [GitHub Releases](https://github.com/ARMoir/PalmPy/releases/latest).
 
 The loader keeps executable code in temporary Palm storage memory where supported, reducing dynamic heap pressure while retaining the 32 KiB Python heap. This is particularly important on early Palm devices.
 
