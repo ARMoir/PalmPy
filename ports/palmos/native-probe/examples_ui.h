@@ -110,25 +110,7 @@ static UInt16 screen_ticks(UInt16 millis, UInt16 rate) {
     return ticks + (remainder != 0);
 }
 
-static Int32 screen_key(const struct palmpy_screen *screen, WChar ch) {
-    if (screen->keypad) {
-        switch (ch) {
-            case vchrPageUp:
-            case vchrRockerUp:
-                return PALMPY_KEY_UP;
-            case vchrPageDown:
-            case vchrRockerDown:
-                return PALMPY_KEY_DOWN;
-            case chrLeftArrow:
-            case vchrRockerLeft:
-                return PALMPY_KEY_LEFT;
-            case chrRightArrow:
-            case vchrRockerRight:
-                return PALMPY_KEY_RIGHT;
-        }
-    }
-    return ch;
-}
+#include "screen_keys.h"
 
 static Int32 screen_getch(struct palmpy_screen *screen, Int32 remaining) {
     if (screen->stopped) {
@@ -159,11 +141,11 @@ static Int32 screen_getch(struct palmpy_screen *screen, Int32 remaining) {
             return 'q';
         }
         if (event.eType == keyDownEvent) {
-            WChar ch = event.data.keyDown.chr;
-            if (!(event.data.keyDown.modifiers & commandKeyMask) ||
-                    ch == vchrPageUp || ch == vchrPageDown ||
-                    (ch >= vchrRockerUp && ch <= vchrRockerRight)) {
-                return screen_key(screen, ch);
+            Int32 key;
+            /* Capture game directions before the OS handles app-launch keys. */
+            if (screen_key_event(screen->keypad, event.data.keyDown.chr,
+                    event.data.keyDown.modifiers, &key)) {
+                return key;
             }
         }
         if (SysHandleEvent(&event)) {

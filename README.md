@@ -112,7 +112,7 @@ print("%02d:%02d:%02d" % (hour, minute, second))
 Tap **Load** and choose one of the included Python programs. You can inspect their source using **View Code**.
 
 - **Clock** — an animated text-mode clock using the Palm's system time.
-- **Snake** — a playable text-mode game. Use the on-screen direction buttons or supported arrow/rocker keys. Performance on original hardware is still being improved.
+- **Snake** — a playable text-mode game. Use the on-screen direction buttons, rocker up/down, Phone Book (left) and To Do (right), or supported keyboard arrow keys. The two app buttons are captured while a Python screen has keypad enabled, and work normally outside it. Hardware validation of this button fix is pending. Performance on original hardware is still being improved.
 
 Tap **Done** on the application screen to return to the console. These programs use the same interpreter session, so existing console variables remain available.
 

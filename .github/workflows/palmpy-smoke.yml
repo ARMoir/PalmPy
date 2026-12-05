@@ -76,6 +76,10 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - name: Test Palm screen key interception
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror ports/palmos/native-probe/test_screen_keys.c -o "$RUNNER_TEMP/screen-keys"
+          "$RUNNER_TEMP/screen-keys"
       - name: Test shared standard-library behavior
         run: |
           python3 ports/palmos/examples/modtest.py
