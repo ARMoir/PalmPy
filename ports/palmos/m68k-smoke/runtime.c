@@ -6,6 +6,7 @@
 #include "py/runtime.h"
 #include "py/builtin.h"
 #include "py/mperrno.h"
+#include "../native-probe/payload.h"
 #include "smoke.h"
 
 #if !defined(__mc68000__) || !MP_ENDIANNESS_BIG
@@ -29,7 +30,17 @@ const char palmpy_help_text[] =
     "exit() or quit() closes the console.\n"
     "Enter a complete block before Exec.\n"
     "Use Graffiti or the Palm keyboard.\n"
-    "Running code cannot yet be interrupted.\n";
+    "Tap Stop to interrupt running Python.\n";
+
+#define PALMPY_INTERRUPT_INTERVAL 128
+unsigned int palmpy_interrupt_countdown;
+
+void palmpy_poll_interrupt(void) {
+    palmpy_interrupt_countdown = PALMPY_INTERRUPT_INTERVAL;
+    if (palmpy_host_service(PALMPY_HOST_POLL_INTERRUPT, NULL) == 1) {
+        mp_sched_keyboard_interrupt();
+    }
+}
 
 void palmpy_scan_gc_roots(void **registers) {
     // The register snapshot and active stack are contiguous and word-aligned.
@@ -54,7 +65,7 @@ mp_lexer_t *mp_lexer_new_from_file(qstr filename) {
     mp_raise_OSError(MP_ENOENT);
 }
 
-static bool run_python_kind(const char *source, const mp_obj_type_t *expected_exception, mp_parse_input_kind_t kind) {
+static int run_python_kind(const char *source, const mp_obj_type_t *expected_exception, mp_parse_input_kind_t kind) {
     nlr_buf_t nlr;
     if (nlr_push(&nlr) == 0) {
         mp_lexer_t *lex = mp_lexer_new_from_str_len(MP_QSTR__lt_stdin_gt_, source, strlen(source), 0);
@@ -63,18 +74,19 @@ static bool run_python_kind(const char *source, const mp_obj_type_t *expected_ex
         mp_obj_t module = mp_compile(&tree, source_name, kind == MP_PARSE_SINGLE_INPUT);
         mp_call_function_0(module);
         nlr_pop();
-        return expected_exception == NULL;
+        return expected_exception == NULL ? 0 : PALMPY_EXEC_EXCEPTION;
     }
     mp_obj_t exception = MP_OBJ_FROM_PTR(nlr.ret_val);
-    if (mp_obj_get_type(exception) == expected_exception) {
-        return true;
+    const mp_obj_type_t *type = mp_obj_get_type(exception);
+    if (type == expected_exception) {
+        return 0;
     }
     mp_obj_print_exception(&mp_plat_print, exception);
-    return false;
+    return type == &mp_type_KeyboardInterrupt ? PALMPY_EXEC_INTERRUPTED : PALMPY_EXEC_EXCEPTION;
 }
 
 static bool run_python(const char *source, const mp_obj_type_t *expected_exception) {
-    return run_python_kind(source, expected_exception, MP_PARSE_FILE_INPUT);
+    return run_python_kind(source, expected_exception, MP_PARSE_FILE_INPUT) == 0;
 }
 void palmpy_console_init(void *stack_top, size_t stack_size, void *heap) {
     /* The standalone port reuses the same storage for independent VMs.
@@ -84,10 +96,12 @@ void palmpy_console_init(void *stack_top, size_t stack_size, void *heap) {
     mp_cstack_init_with_top(stack_top, stack_size);
     gc_init(heap, (uint8_t *)heap + PALMPY_SMOKE_HEAP_SIZE);
     mp_init();
+    palmpy_interrupt_countdown = PALMPY_INTERRUPT_INTERVAL;
 }
 int palmpy_console_exec(void *stack_top, size_t stack_size, const char *source, int single) {
     mp_cstack_init_with_top(stack_top, stack_size);
-    return run_python_kind(source, NULL, single ? MP_PARSE_SINGLE_INPUT : MP_PARSE_FILE_INPUT) ? 0 : 1;
+    palmpy_interrupt_countdown = PALMPY_INTERRUPT_INTERVAL;
+    return run_python_kind(source, NULL, single ? MP_PARSE_SINGLE_INPUT : MP_PARSE_FILE_INPUT);
 }
 void palmpy_console_end(void) {
     mp_deinit();

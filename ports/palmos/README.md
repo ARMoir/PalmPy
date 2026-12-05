@@ -71,7 +71,11 @@ No success on these gates is assumed before actual compilation and runtime tests
 
 ## Experimental native editor
 
-Build with `make -C ports/palmos editor PALMDEV=/path/to/palmdev_V3 PILRC=/path/to/pilrc`. Install only `build/native-probe/editor/PalmPy.prc` (creator PyEd). The console opens directly; use Exec, Load, Help, Reset and Done. Scripts run in the interactive VM; source is not persisted. The output window retains at most 1023 bytes and indicates truncation. The application cannot interrupt a running script yet: use only short terminating code. GUI behavior requires emulator and physical TRGpro verification.
+Build with `make -C ports/palmos editor PALMDEV=/path/to/palmdev_V3 PILRC=/path/to/pilrc`. Install only `build/native-probe/editor/PalmPy.prc` (creator PyEd). The console opens directly with Exec, Load, Help, Reset and Done. Scripts run in the interactive VM. The output window retains up to 1,023 bytes and indicates truncation.
+
+During a longer console or Memo Pad run, Exec becomes Stop. The launcher polls for the Stop tap or Ctrl+C between VM branches and during `time.sleep()`. The VM delivers MicroPython's preallocated `KeyboardInterrupt`. An uncaught interrupt returns to the same session, with an interrupt notice even if earlier output filled the buffer. The QEMU test covers both input modes, a caught interrupt, and interruptible sleep.
+
+On a Palm m105 running Palm OS 3.5.1 in CloudpilotEmu, Stop interrupted a prompt loop, a loop launched through the Memo Pad browser, a loop that filled the output buffer, and `time.sleep(30)`. The session retained its variables. Ctrl+C interrupted a prompt loop, and Home exited a running script cleanly.
 
 The Load browser opens the Memo Pad DATA/memo database read-only, scans public records marked with a first line `# filename.py`, and reopens the selected record by unique ID. View Code supports up to 8192 bytes, including the canonical sources for the bundled modules. Memo programs use ordinary file-input execution.
 

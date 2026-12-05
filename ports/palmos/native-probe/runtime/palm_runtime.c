@@ -13,7 +13,7 @@ static palmpy_host_call_t native_host;
 static void *native_host_context;
 
 uint32_t palmpy_host_service(uint32_t op, uint32_t *args) {
-    return native_host ? native_host(native_host_context, op, args) : 1;
+    return native_host ? native_host(native_host_context, op, args) : op != PALMPY_HOST_POLL_INTERRUPT;
 }
 
 void mp_hal_stdout_tx_strn_cooked(const char *str, size_t len) {
@@ -47,7 +47,7 @@ uint32_t probe_entry(probe_callback_t callback, void *context, void *stack_top) 
     }
     if (run->mode == PALMPY_CONSOLE_EXEC || run->mode == PALMPY_CONSOLE_FILE) {
         return palmpy_console_exec(stack_top, PALMPY_RUNTIME_STACK_BYTES, run->source,
-            run->mode == PALMPY_CONSOLE_EXEC) ? 2 : 0;
+            run->mode == PALMPY_CONSOLE_EXEC);
     }
     if (run->mode == PALMPY_CONSOLE_END) {
         palmpy_console_end();

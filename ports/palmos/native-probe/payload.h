@@ -19,6 +19,8 @@ typedef uint32_t (*palmpy_host_call_t)(void *, uint32_t, uint32_t *);
 #define PALMPY_HOST_SCREEN_GETCH 8u
 #define PALMPY_HOST_SCREEN_KEYPAD 9u
 #define PALMPY_HOST_SCREEN_SIZE 10u
+#define PALMPY_HOST_POLL_INTERRUPT 11u
+#define PALMPY_HOST_SLEEP_INTERRUPTED 2u
 
 #define PALMPY_KEY_DOWN 258
 #define PALMPY_KEY_UP 259
@@ -43,6 +45,10 @@ struct palmpy_run_context {
 #define PALMPY_CONSOLE_EXEC 2u
 #define PALMPY_CONSOLE_END 3u
 #define PALMPY_CONSOLE_FILE 4u
+
+/* Return statuses from executing code in an existing console session. */
+#define PALMPY_EXEC_EXCEPTION 2u
+#define PALMPY_EXEC_INTERRUPTED 3u
 
 #define PALMPY_RUNTIME_STACK_BYTES 12288u
 

@@ -27,10 +27,12 @@ void palmpy_smoke_fatal(const char *reason) {
     palmpy_linux_exit(3);
 }
 
-/* Deterministic host fixture for the clock and curses APIs. */
+/* Deterministic host fixture for the clock, curses, and Stop APIs. */
 static unsigned int screen_opens, screen_closes, screen_frames, screen_keys;
 static bool screen_active;
 static bool saw_clock, saw_snake;
+static unsigned int interrupt_countdown, interrupts_delivered;
+static bool interrupt_sleep;
 
 uint32_t palmpy_host_service(uint32_t op, uint32_t *args) {
     if (op == PALMPY_HOST_LOCALTIME) {
@@ -38,7 +40,20 @@ uint32_t palmpy_host_service(uint32_t op, uint32_t *args) {
         memcpy(args, values, sizeof(values));
         return 0;
     }
-    if (op == PALMPY_HOST_SLEEP) return args[0] == 0 ? 0 : 1;
+    if (op == PALMPY_HOST_SLEEP) {
+        if (interrupt_sleep && args[0] == 3) {
+            interrupt_sleep = false;
+            return PALMPY_HOST_SLEEP_INTERRUPTED;
+        }
+        return args[0] == 0 ? 0 : 1;
+    }
+    if (op == PALMPY_HOST_POLL_INTERRUPT) {
+        if (interrupt_countdown != 0 && --interrupt_countdown == 0) {
+            ++interrupts_delivered;
+            return 1;
+        }
+        return 0;
+    }
     if (op == PALMPY_HOST_SCREEN_OPEN && !screen_active) {
         screen_active = true;
         ++screen_opens;
@@ -74,6 +89,50 @@ uint32_t palmpy_host_service(uint32_t op, uint32_t *args) {
     return 1;
 }
 
+static bool test_console_interrupts(void *stack_top) {
+    const size_t stack_size = 64 * 1024;
+    if (palmpy_console_exec(stack_top, stack_size, "sentinel = [731]", 1)) {
+        return false;
+    }
+
+    interrupt_countdown = 4;
+    if (palmpy_console_exec(stack_top, stack_size, "while True:\n    pass\n", 1) != PALMPY_EXEC_INTERRUPTED
+        || interrupts_delivered != 1
+        || palmpy_console_exec(stack_top, stack_size,
+            "assert sentinel == [731]\nprint('PASS prompt_interrupt')\n", 0)) {
+        return false;
+    }
+
+    interrupt_countdown = 4;
+    if (palmpy_console_exec(stack_top, stack_size,
+            "def spin():\n    while True:\n        pass\n"
+            "started = 1\nspin()\nstarted = 2\n", 0) != PALMPY_EXEC_INTERRUPTED
+        || interrupts_delivered != 2
+        || palmpy_console_exec(stack_top, stack_size,
+            "assert started == 1 and sentinel == [731]\nprint('PASS memo_interrupt')\n", 0)) {
+        return false;
+    }
+
+    interrupt_countdown = 4;
+    if (palmpy_console_exec(stack_top, stack_size,
+            "caught = 0\n"
+            "try:\n    spin()\nexcept KeyboardInterrupt:\n    caught += 1\n"
+            "for i in range(1024):\n    pass\n"
+            "assert caught == 1 and sentinel == [731]\n"
+            "print('PASS caught_interrupt')\n", 0)
+        || interrupts_delivered != 3) {
+        return false;
+    }
+
+    interrupt_sleep = true;
+    return palmpy_console_exec(stack_top, stack_size,
+        "import time\n"
+        "try:\n    time.sleep(3)\nexcept KeyboardInterrupt:\n    caught += 1\n"
+        "time.sleep(0)\n"
+        "assert caught == 2 and sentinel == [731]\n"
+        "print('PASS sleep_interrupt')\n", 0) == 0 && !interrupt_sleep;
+}
+
 int palmpy_smoke_main(void *stack_top) {
     if (palmpy_run_smoke(stack_top, 64 * 1024, gc_heap) != 0) {
         return 1;
@@ -99,6 +158,7 @@ int palmpy_smoke_main(void *stack_top) {
         palmpy_console_exec(stack_top, 64 * 1024, "help(42)", 1) ||
         palmpy_console_exec(stack_top, 64 * 1024, "assert 'append' in dir([])", 1) ||
         palmpy_console_exec(stack_top, 64 * 1024, "import gc; gc.collect()", 1)) return 1;
+    if (!test_console_interrupts(stack_top)) return 1;
     palmpy_console_end();
     palmpy_console_init(stack_top, 64 * 1024, gc_heap);
     if (!palmpy_console_exec(stack_top, 64 * 1024, "x", 1) ||

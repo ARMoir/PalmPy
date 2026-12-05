@@ -42,10 +42,18 @@ uint32_t palmpy_call_payload(probe_entry_t entry, probe_callback_t callback, voi
 
 #ifdef PALMPY_EDITOR
 #include "examples_ui.h"
+static uint32_t palmpy_poll_interrupt(struct palmpy_screen *screen);
 #endif
 
 /* Callable from the 32-bit payload; Palm OS traps stay in the SDK ABI. */
 static uint32_t host_call(void *context, uint32_t operation, uint32_t *args) {
+    if (operation == PALMPY_HOST_POLL_INTERRUPT) {
+        #ifdef PALMPY_EDITOR
+        return palmpy_poll_interrupt(context);
+        #else
+        return 0;
+        #endif
+    }
     if (operation == PALMPY_HOST_LOCALTIME) {
         DateTimeType dt;
         TimSecondsToDateTime(TimGetSeconds(), &dt);
@@ -58,7 +66,24 @@ static uint32_t host_call(void *context, uint32_t operation, uint32_t *args) {
         uint32_t seconds = args[0];
         while (seconds) {
             /* Avoid a 32-bit multiply helper in the freestanding SDK ABI. */
-            SysTaskDelay((Int32)SysTicksPerSecond());
+            UInt16 ticks = SysTicksPerSecond();
+            #ifdef PALMPY_EDITOR
+            struct palmpy_screen *screen = context;
+            if (screen && screen->stop_control && !screen->form) {
+                UInt16 slice_limit = ticks / 8 + 1;
+                while (ticks != 0) {
+                    UInt16 slice = ticks < slice_limit ? ticks : slice_limit;
+                    SysTaskDelay((Int32)slice);
+                    if (palmpy_poll_interrupt(screen)) {
+                        return PALMPY_HOST_SLEEP_INTERRUPTED;
+                    }
+                    ticks -= slice;
+                }
+            } else
+            #endif
+            {
+                SysTaskDelay((Int32)ticks);
+            }
             --seconds;
         }
         return 0;

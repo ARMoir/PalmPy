@@ -90,7 +90,7 @@ Variables, imports, and functions remain available between commands in the same 
 
 | Control | What it does |
 | --- | --- |
-| **Exec** | Executes the current command or complete code block. |
+| **Exec / Stop** | Runs the current command. Changes to **Stop** during a longer run, including a script launched from Memo Pad. |
 | **Load** | Opens the program browser for Memo Pad scripts and bundled examples. |
 | **Help** | Displays the built-in Python help. |
 | **Reset** | Clears the interpreter session and transcript. |
@@ -99,6 +99,8 @@ Variables, imports, and functions remain available between commands in the same 
 | **+ / -** | Scrolls backward and forward through console output; return to the bottom to enter more commands. |
 
 Use `help('modules')` to discover available modules, `help(object)` to inspect an object, or `dir(object)` to list its attributes. Enter `exit()` or `quit()` as a standalone command to close the console.
+
+Tap **Stop** or press **Ctrl+C** on a compatible keyboard to raise `KeyboardInterrupt`. An uncaught interrupt returns to the same prompt. Variables and imports created before the interruption remain available.
 
 ### Pull-down menus
 
@@ -234,7 +236,7 @@ The math import and displayed value of pi have been confirmed on both the physic
 - The Python heap is 32 KiB. Keep programs and data small. `import gc; gc.collect(); print(gc.mem_free())` reports available Python heap memory, not total Palm storage.
 - The console accepts up to 512 characters per command, retains a rolling 4 KiB transcript, and captures up to 1,023 bytes of output per execution. Long output is truncated; use shorter printouts.
 - Enter a complete indented block before tapping Exec. Automatic multiline continuation and general blocking `input()` are not implemented.
-- Running ordinary Python code cannot yet be interrupted reliably. Prefer short, terminating programs; interactive screen applications should use the supported curses input APIs.
+- Stop checks for input during Python loops and `time.sleep()`. Other native operations can delay the interrupt until the next Python check. Interactive screen programs accept input through their own controls.
 - Memo Pad scripts are read-only to PalmPy. Console variables and functions are not saved when the interpreter is reset or closed. Save reusable source in Memo Pad.
 - Persistent file access via `open()`, arbitrary file/module imports, `os` filesystem access and package installation are not implemented.
 - The time and datetime modules provide a limited native-clock subset, not full CPython date/time support. Floating-point formatting uses MicroPython's approximate conversion mode.

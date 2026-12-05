@@ -14,6 +14,14 @@ struct palmpy_screen {
     FormPtr parent;
     FormPtr form;
     WinHandle window;
+    ControlPtr stop_control;
+    const Char *exec_label;
+    UInt16 stop_index;
+    RectangleType stop_bounds;
+    UInt32 show_stop_at;
+    UInt32 next_poll_at;
+    UInt16 poll_ticks;
+    Boolean stop_visible;
     Boolean keypad;
     Boolean stopped;
     EventType stop_event;

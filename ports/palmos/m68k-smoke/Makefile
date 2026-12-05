@@ -55,6 +55,11 @@ test: $(ELF)
 	$(Q)grep -Fx 'object 42 is of type int' $(BUILD)/smoke.out
 	$(Q)grep -Fx 'gc' $(BUILD)/smoke.out
 	$(Q)grep -Fx 'ValueError: Console error' $(BUILD)/smoke.out
+	$(Q)test "$$(grep -xEc 'KeyboardInterrupt(:[[:blank:]]*)?' $(BUILD)/smoke.out)" -eq 2
+	$(Q)grep -Fx 'PASS prompt_interrupt' $(BUILD)/smoke.out
+	$(Q)grep -Fx 'PASS memo_interrupt' $(BUILD)/smoke.out
+	$(Q)grep -Fx 'PASS caught_interrupt' $(BUILD)/smoke.out
+	$(Q)grep -Fx 'PASS sleep_interrupt' $(BUILD)/smoke.out
 	$(Q)grep -F 'NameError:' $(BUILD)/smoke.out
 	$(Q)grep -Fx 'Console reset passed' $(BUILD)/smoke.out
 	$(Q)grep -Fx 'PASS examples_session' $(BUILD)/smoke.out

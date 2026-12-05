@@ -12,10 +12,69 @@
 #define CONSOLE_KEYBOARD 2210
 #define CONSOLE_CAP 4096
 #define COMMAND_CAP 512
+
+static void label_exec_control(struct palmpy_screen *screen, const Char *label) {
+    /* CtlSetLabel stores the pointer and may resize the button. Both labels
+     * outlive this invocation; restore the original touch target. */
+    CtlEraseControl(screen->stop_control);
+    CtlSetLabel(screen->stop_control, label);
+    FrmSetObjectBounds(screen->parent, screen->stop_index, &screen->stop_bounds);
+    CtlDrawControl(screen->stop_control);
+}
+
+static uint32_t palmpy_poll_interrupt(struct palmpy_screen *screen) {
+    if (screen == NULL) return 0;
+    if (screen->stopped) return 1;
+    if (screen->stop_control == NULL || screen->form) return 0;
+
+    UInt32 now = TimGetTicks();
+    if ((Int32)(now - screen->next_poll_at) < 0) return 0;
+    screen->next_poll_at = now + screen->poll_ticks;
+    Boolean visible = WinGetActiveWindow() == FrmGetWindowHandle(screen->parent);
+    if (visible && !screen->stop_visible && (Int32)(now - screen->show_stop_at) >= 0) {
+        label_exec_control(screen, "Stop");
+        screen->stop_visible = true;
+    }
+
+    /* Leave ordinary form controls idle until execution returns. Continue
+     * dispatching system events so app switching and alarms can proceed. */
+    for (UInt16 i = 0; i < 4; ++i) {
+        EventType event;
+        EvtGetEvent(&event, 0);
+        if (event.eType == nilEvent) break;
+        if (event.eType == appStopEvent) {
+            MemMove(&screen->stop_event, &event, sizeof(event));
+            screen->stopped = true;
+            return 1;
+        }
+        if (visible && event.eType == keyDownEvent && event.data.keyDown.chr == chrEndOfText) {
+            return 1;
+        }
+        if (visible && screen->stop_visible && event.eType == penDownEvent &&
+                RctPtInRectangle(event.screenX, event.screenY, &screen->stop_bounds)) {
+            return 1;
+        }
+        SysHandleEvent(&event);
+        visible = WinGetActiveWindow() == FrmGetWindowHandle(screen->parent);
+    }
+    return 0;
+}
+
 static UInt32 session_call(probe_entry_t entry, UInt32 mode, const char *source, char *output) {
     struct palmpy_screen screen;
     MemSet(&screen, sizeof(screen), 0);
     screen.parent = FrmGetActiveForm();
+    if ((mode == PALMPY_CONSOLE_EXEC || mode == PALMPY_CONSOLE_FILE) && screen.parent &&
+            FrmGetFormId(screen.parent) == CONSOLE_FORM) {
+        screen.stop_index = FrmGetObjectIndex(screen.parent, CONSOLE_EXEC);
+        screen.stop_control = FrmGetObjectPtr(screen.parent, screen.stop_index);
+        screen.exec_label = CtlGetLabel(screen.stop_control);
+        FrmGetObjectBounds(screen.parent, screen.stop_index, &screen.stop_bounds);
+        UInt16 ticks = SysTicksPerSecond();
+        screen.next_poll_at = TimGetTicks();
+        screen.show_stop_at = screen.next_poll_at + ticks / 4 + 1;
+        screen.poll_ticks = ticks / 40 + 1;
+    }
     struct palmpy_run_context ctx;
     ctx.source = source; ctx.text = output; ctx.capacity = OUTPUT_MAX;
     ctx.length = 0; ctx.truncated = 0; ctx.mode = mode; ctx.host_call = host_call;
@@ -23,11 +82,15 @@ static UInt32 session_call(probe_entry_t entry, UInt32 mode, const char *source,
     output[0] = '\0';
     UInt32 status = call_status(entry, output_callback, &ctx);
     palmpy_screen_close(&screen);
+    if (screen.stop_visible) {
+        label_exec_control(&screen, screen.exec_label);
+    }
     if (screen.stopped) {
         EvtAddEventToQueue(&screen.stop_event);
     }
     if (ctx.truncated) {
-        const char *note = "\n[output truncated]\n";
+        const char *note = status == PALMPY_EXEC_INTERRUPTED
+            ? "\n[output truncated]\nKeyboardInterrupt\n" : "\n[output truncated]\n";
         UInt16 n = StrLen(note);
         MemMove(output + OUTPUT_MAX - 1 - n, note, n);
         output[OUTPUT_MAX - 1] = '\0';

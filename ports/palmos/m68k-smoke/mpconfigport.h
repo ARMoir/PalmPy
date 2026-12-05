@@ -20,6 +20,17 @@
 #define MICROPY_PY_SYS_MODULES (0)
 #define MICROPY_PY_SYS_PATH (1)
 #define MICROPY_STACK_CHECK (1)
+#define MICROPY_KBD_EXCEPTION (1)
+
+/* Check for Stop at intervals between bytecode branches. Keep the common
+ * path to a decrement and branch on the original 68000. */
+extern unsigned int palmpy_interrupt_countdown;
+void palmpy_poll_interrupt(void);
+#define MICROPY_VM_HOOK_LOOP \
+    if (--palmpy_interrupt_countdown == 0) { \
+        palmpy_poll_interrupt(); \
+    }
+
 #define MICROPY_PY_BUILTINS_HELP (1)
 #define MICROPY_PY_BUILTINS_HELP_MODULES (1)
 #define MICROPY_PY_BUILTINS_HELP_NUM_COLUMNS (1)

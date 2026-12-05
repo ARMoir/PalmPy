@@ -159,7 +159,12 @@ static mp_obj_t palmpy_sleep(mp_obj_t duration) {
     mp_int_t seconds = mp_obj_get_int(duration);
     if (seconds < 0) mp_raise_ValueError(MP_ERROR_TEXT("sleep length must be non-negative"));
     uint32_t value = seconds;
-    if (palmpy_host_service(PALMPY_HOST_SLEEP, &value)) mp_raise_OSError(MP_EIO);
+    uint32_t status = palmpy_host_service(PALMPY_HOST_SLEEP, &value);
+    if (status == PALMPY_HOST_SLEEP_INTERRUPTED) {
+        mp_sched_keyboard_interrupt();
+        mp_handle_pending(MP_HANDLE_PENDING_CALLBACKS_AND_EXCEPTIONS);
+    }
+    if (status) mp_raise_OSError(MP_EIO);
     return mp_const_none;
 }
 static MP_DEFINE_CONST_FUN_OBJ_1(palmpy_sleep_obj, palmpy_sleep);
