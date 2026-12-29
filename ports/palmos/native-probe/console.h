@@ -292,8 +292,7 @@ static void palmpy_console(void) {
                 back = 0;
                 const char *program = selection.source;
                 if (selection.builtin) {
-                    program = selection.builtin == 1 ?
-                        "__import__('clock').run()" : "__import__('snake').run()";
+                    program = builtin_program(selection.builtin);
                 }
                 if (program) {
                     log_append(log, ">>> Run: "); log_append(log, selection.name); log_append(log, "\n");

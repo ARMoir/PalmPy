@@ -184,6 +184,21 @@ int palmpy_smoke_main(void *stack_top) {
         screen_active || screen_opens != 4 || screen_closes != 4 || screen_frames < 5 ||
         !saw_clock || !saw_snake) return 1;
     palmpy_console_end();
+    palmpy_console_init(stack_top, 64 * 1024, gc_heap);
+    unsigned int before_frames = screen_frames;
+    if (palmpy_console_exec(stack_top, 64 * 1024, "keep = 17", 1) ||
+        palmpy_console_exec(stack_top, 64 * 1024, "__import__('benchmark').run()", 0) ||
+        palmpy_console_exec(stack_top, 64 * 1024, "__import__('bench_screen').run()", 0) ||
+        palmpy_console_exec(stack_top, 64 * 1024,
+            "from benchmark import integer_work, float_work, allocation_work\n"
+            "assert integer_work(100000) == 42490\n"
+            "assert float_work(2000) == 86178\n"
+            "assert allocation_work(5000) == 63510\n"
+            "assert keep == 17\n"
+            "print('PASS benchmarks')\n", 0) ||
+        screen_active || screen_opens != 5 || screen_closes != 5 ||
+        screen_frames != before_frames + 60) return 1;
+    palmpy_console_end();
     if (palmpy_run_source(stack_top, 64 * 1024, gc_heap, module_tests)) return 1;
     if (palmpy_run_source(stack_top, 64 * 1024, gc_heap,
         "import time, datetime\n"

@@ -86,7 +86,7 @@ The upstream-tags.tsv inventory records the original upstream tag names, object 
 
 Console form 2200 draws wrapped transcript lines using Palm font metrics and positions the editable input at the prompt. Scroll history hides input until returning to the bottom. Load runs scripts in the current interpreter and memo output stays inline.
 
-Clock and Snake are frozen Python source modules. The console invokes each module's `run()` function in the existing session, and View Code displays the same source. The `curses.wrapper()` subset provides a 14-row, 22-column screen and translates Palm controls into standard key codes. The wrapper restores the console after exit or a Python exception. The 68000 test checks that both apps draw, a callback exception closes the screen, and console variables survive.
+Clock, Snake, benchmark and bench_screen are frozen Python source modules. The console invokes each module's `run()` function in the existing session, and View Code displays the same source. The `curses.wrapper()` subset provides a 14-row, 22-column screen and translates Palm controls into standard key codes. The wrapper restores the console after exit or a Python exception. The 68000 test checks benchmark checksums and exactly 60 screen refresh calls, as well as that Clock and Snake draw, a callback exception closes the screen, and console variables survive.
 
 Both examples ran unchanged in a CPython terminal. On a Palm m105 with Palm OS 3.5.1 in CloudpilotEmu, both opened from Load and returned to the same console. A separate console test exercised arrow input, a nested screen error, and an exception raised from inside a screen callback. Physical validation of this console revision is pending.
 

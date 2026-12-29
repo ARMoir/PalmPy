@@ -85,6 +85,7 @@ jobs:
       - name: Test shared standard-library behavior
         run: |
           python3 ports/palmos/examples/modtest.py
+          python3 ports/palmos/examples/test_benchmarks.py
           python3 - <<'PY'
           import json
           from pathlib import Path

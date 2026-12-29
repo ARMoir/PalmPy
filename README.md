@@ -15,7 +15,7 @@ Write a quick calculation with Graffiti, keep a collection of reusable Python sc
 - **Memo Pad programming:** create scripts as ordinary memos, browse them with Load, inspect their source with View Code, and run them without converting them to PRCs.
 - **Numerical computing:** double-precision floating-point arithmetic, `math`, `cmath`, arbitrary-precision integers, complex numbers, JSON and random-number functions.
 - **Native services:** current local date/time, a lightweight `curses` screen and input API, garbage collection, and storage-backed executable loading for low-memory devices.
-- **Built-in apps:** Clock and Snake, with readable Python source and a shared CPython-compatible application design.
+- **Built-in apps:** Clock, Snake and two performance benchmarks, with readable Python source and a shared CPython-compatible application design.
 - **One PRC:** adaptive monochrome, grayscale and color launcher icons, bundled modules, and no separate runtime or editor installation.
 - **Optional desktop companion:** PalmSync Studio for local USB application/database transfer on modern Windows.
 
@@ -144,9 +144,20 @@ for i in range(3):
 
 To change a program, edit its original memo in Memo Pad and reopen the program browser. PalmPy reads memos without modifying them. View Code is read-only; it is not a separate editor.
 
-The browser displays Clock and Snake plus up to six matching memos per page. Use **Prev** and **Next** when more programs are available. PalmPy accepts up to 8,192 bytes of source per memo, including the filename comment; your version of Memo Pad may impose a smaller limit. Private and deleted memos are excluded. A memo without the filename marker is not listed.
+The browser displays Clock, Snake, CPU Benchmark and Screen Benchmark plus up to four matching memos per page. Use **Prev** and **Next** when more programs are available. PalmPy accepts up to 8,192 bytes of source per memo, including the filename comment; your version of Memo Pad may impose a smaller limit. Private and deleted memos are excluded. A memo without the filename marker is not listed.
 
 You can also transfer Python source into Memo Pad using a compatible desktop memo synchronization tool. Keep each script in its own memo. A memo's filename is a browser label, not a filesystem path: ordinary `import hello` does not yet load arbitrary memo scripts.
+
+### Benchmark programs
+
+The [CPU benchmark](ports/palmos/examples/benchmark.py) and [screen benchmark](ports/palmos/examples/bench_screen.py) are also ordinary Memo Pad programs. Open each source file and copy it in full into a separate non-private memo, including its first-line filename comment. Each fits within the classic Memo Pad 4 KiB limit. Existing versions of PalmPy can run these memos without an upgrade; new builds also include both under **Load**.
+
+- **CPU Benchmark** times 100,000 integer iterations, 2,000 square roots and 5,000 short list allocations, reporting elapsed time and a deterministic checksum for each.
+- **Screen Benchmark** draws and refreshes 60 fixed-size text frames, using eight rows of 16 characters, then returns to the console. It measures the guest curses workload, not the physical display frame rate.
+
+PalmPy's current time API reports whole seconds, so a short task may report `<1 s (clock resolution)`. On CPython the same scripts use the monotonic clock. Run the same source and counts in each configuration; shorter elapsed times are better. On an emulator, also time the entire run externally because guest time may not track wall time exactly. The CPU test can take a while on original 16 MHz hardware; use Stop as needed. Compare balanced/fast CPU mode and 480x720/320x480 display profiles on PalmOS Dell. Screen drawing dimensions stay fixed across profiles.
+
+The scripts are read-only to PalmPy: installing/updating the application does not create, replace or delete any Memo Pad records.
 
 ### More programs to try
 
@@ -178,6 +189,7 @@ print("%02d:%02d:%02d" % (hour, minute, second))
 Tap **Load** and choose one of the included Python programs. You can inspect their source using **View Code**.
 
 - **Clock** — an animated text-mode clock using the Palm's system time.
+- **CPU Benchmark** and **Screen Benchmark** — fixed workloads for comparing interpreter and drawing performance. Both can also be copied into Memo Pad as described above.
 - **Snake** — a playable text-mode game. Use the on-screen direction buttons, rocker up/down, Phone Book (left) and To Do (right), or supported keyboard arrow keys. The two app buttons are captured while a Python screen has keypad enabled, and work normally outside it. Hardware validation of this button fix is pending. Performance on original hardware is still being improved.
 
 Tap **Done** on the application screen to return to the console. These programs use the same interpreter session, so existing console variables remain available.

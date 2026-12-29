@@ -63,6 +63,7 @@ test: $(ELF)
 	$(Q)grep -F 'NameError:' $(BUILD)/smoke.out
 	$(Q)grep -Fx 'Console reset passed' $(BUILD)/smoke.out
 	$(Q)grep -Fx 'PASS examples_session' $(BUILD)/smoke.out
+	$(Q)grep -Fx 'PASS benchmarks' $(BUILD)/smoke.out
 	$(Q)grep -Fx 'PASS errno' $(BUILD)/smoke.out
 	$(Q)grep -Fx 'PASS json' $(BUILD)/smoke.out
 	$(Q)grep -Fx 'PASS re' $(BUILD)/smoke.out

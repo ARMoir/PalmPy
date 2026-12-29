@@ -3,6 +3,8 @@
 #include "examples_source.h"
 static const char palmpy_clock_source[] = PALMPY_CLOCK_SOURCE;
 static const char palmpy_snake_source[] = PALMPY_SNAKE_SOURCE;
+static const char palmpy_benchmark_source[] = PALMPY_BENCHMARK_SOURCE;
+static const char palmpy_bench_screen_source[] = PALMPY_BENCH_SCREEN_SOURCE;
 #define LIB_FORM 2400
 #define LIB_LIST 2401
 #define LIB_RUN 2402
@@ -15,8 +17,9 @@ static const char palmpy_snake_source[] = PALMPY_SNAKE_SOURCE;
 #define CODE_UP 2502
 #define CODE_DOWN 2503
 #define CODE_DONE 2504
-#define LIB_MEMOS 6
-#define LIB_ROWS (LIB_MEMOS + 2)
+#define LIB_BUILTINS 4
+#define LIB_MEMOS 4
+#define LIB_ROWS (LIB_MEMOS + LIB_BUILTINS)
 #define LIB_SOURCE_MAX 8192
 #define LIB_TITLE_MAX 30
 
@@ -80,10 +83,12 @@ static DmOpenRef open_memos(void) {
 }
 
 static void fill_library(struct library_page *page, UInt32 offset) {
-    page->count = 2;
+    page->count = LIB_BUILTINS;
     page->more = false;
     StrCopy(page->names[0], "Clock (built-in)");
     StrCopy(page->names[1], "Snake (built-in)");
+    StrCopy(page->names[2], "CPU Benchmark (built-in)");
+    StrCopy(page->names[3], "Screen Benchmark (built-in)");
     for (UInt16 i = 0; i < LIB_ROWS; ++i) page->choices[i] = page->names[i];
     DmOpenRef db = open_memos();
     if (!db) return;
@@ -165,9 +170,29 @@ static void refresh_library(FormPtr form, ListPtr list,
     LstDrawList(list);
 }
 
+static const Char *builtin_source(UInt16 builtin) {
+    switch (builtin) {
+        case 1: return palmpy_clock_source;
+        case 2: return palmpy_snake_source;
+        case 3: return palmpy_benchmark_source;
+        case 4: return palmpy_bench_screen_source;
+        default: return NULL;
+    }
+}
+
+static const Char *builtin_program(UInt16 builtin) {
+    switch (builtin) {
+        case 1: return "__import__('clock').run()";
+        case 2: return "__import__('snake').run()";
+        case 3: return "__import__('benchmark').run()";
+        case 4: return "__import__('bench_screen').run()";
+        default: return NULL;
+    }
+}
+
 struct library_selection {
     Char *source;
-    UInt16 builtin; /* 0: none, 1: Clock, 2: Snake */
+    UInt16 builtin; /* 0: none; 1-based built-in index */
     Char name[LIB_TITLE_MAX + 1];
 };
 
@@ -206,7 +231,7 @@ static Boolean palmpy_library(FormPtr parent, struct library_selection *selectio
             if (id == LIB_RUN || id == LIB_VIEW) {
                 Int16 selected = LstGetSelection(list);
                 if (selected < 0 || (UInt16)selected >= page->count) continue;
-                Boolean builtin = selected < 2;
+                Boolean builtin = selected < LIB_BUILTINS;
                 if (id == LIB_RUN && builtin) {
                     selection->builtin = selected + 1;
                     StrCopy(selection->name, page->names[selected]);
@@ -214,7 +239,7 @@ static Boolean palmpy_library(FormPtr parent, struct library_selection *selectio
                 }
                 Char *memo = builtin ? NULL : read_memo(page->ids[selected]);
                 const Char *source = builtin
-                    ? (selected == 0 ? palmpy_clock_source : palmpy_snake_source)
+                    ? builtin_source(selected + 1)
                     : memo;
                 if (!source) { FrmAlert(1001); continue; }
                 if (id == LIB_VIEW) {
